@@ -95,6 +95,18 @@ export async function getAllUsers(
   return { users: rawUsers.map(normalizeUser), pagination };
 }
 
+/** Loads every user. The backend caps a page at 100, so this fetches all pages in parallel. */
+export async function getAllUsersAllPages(role?: string, gender?: string): Promise<User[]> {
+  const PAGE = 100;
+  const first = await getAllUsers(1, PAGE, role, gender);
+  const rest = await Promise.all(
+    Array.from({ length: Math.max(0, first.pagination.totalPages - 1) }, (_, i) =>
+      getAllUsers(i + 2, PAGE, role, gender)
+    )
+  );
+  return [...first.users, ...rest.flatMap((r) => r.users)];
+}
+
 
 export async function updateUserVerified(userId: string, isVerified: boolean): Promise<User> {
   const response = await api.patch(`/v1/user/${userId}/verified`, { isVerified });

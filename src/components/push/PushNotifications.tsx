@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { sendTestBroadcastPush } from '../../services/authApi';
 import { uploadToMediaLibrary } from '../../services/mediaApi';
 import { ALLOWED_IMAGE_ACCEPT, IMAGE_UPLOAD_HINT, validateImageFile } from '../../utils/imageValidation';
-import { getAllUsers, type User } from '../../services/usersApi';
+import { getAllUsersAllPages, type User } from '../../services/usersApi';
 import { getAllEvents } from '../../services/eventsApi';
 //import { getAllCommunities } from '../../services/communitiesApi';
 
@@ -275,22 +275,16 @@ export function PushNotifications() {
 
   const fetchAudienceCounts = async () => {
     try {
-      const [allUsersRes, events] = await Promise.all([
-        getAllUsers(1, 1),
+      const [allUsers, events] = await Promise.all([
+        getAllUsersAllPages(),
         getAllEvents({ page: 1, limit: 100 }),
         // getAllCommunities(),
       ]);
 
-      const totalUsers = allUsersRes.pagination.total;
+      const totalUsers = allUsers.length;
 
-      // Active users: users with isVerified = true
-      const verifiedRes = await getAllUsers(1, 100);
-      const activeCount = verifiedRes.users.filter((u) => u.isVerified).length;
-      // If total users > 100, scale proportionally
-      const estimatedActive =
-        totalUsers > 100
-          ? Math.round((activeCount / verifiedRes.users.length) * totalUsers)
-          : activeCount;
+      // Active users: users with isVerified = true (exact count over all users)
+      const estimatedActive = allUsers.filter((u) => u.isVerified).length;
 
       // Event participants: sum of registrations across all events
       const eventParticipants = events.reduce((sum, e) => sum + (e.registrations ?? 0), 0);
@@ -314,8 +308,7 @@ export function PushNotifications() {
 
   const fetchSelectableUsers = async () => {
     try {
-      const response = await getAllUsers(1, 500);
-      setUsers(response.users);
+      setUsers(await getAllUsersAllPages());
     } catch (err) {
       console.error('Failed to fetch selectable users:', err);
     }

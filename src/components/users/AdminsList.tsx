@@ -5,13 +5,12 @@ import {
   MoreVertical, Plus, Pencil, Trash2, UserX, UserCheck, KeyRound,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { getAllUsers, updateUserVerified, deleteUser, User } from '../../services/usersApi';
+import { getAllUsersAllPages, updateUserVerified, deleteUser, User } from '../../services/usersApi';
 import { getRbacRoles, type RbacRole } from '../../services/rbacService';
-import { forgotPassword } from '../../services/authApi';
+import { forgotPassword } from '../../services/authApi';
 import { UserAvatar } from '../ui/UserAvatar';
 
 const PAGE_SIZE = 15;
-const FETCH_LIMIT = 100;
 
 function formatDate(iso: string | null | undefined) {
   if (!iso) return 'N/A';
@@ -192,8 +191,8 @@ export function AdminsList() {
     try {
       setLoading(true);
       setError(null);
-      const [{ users }, rbacRoles] = await Promise.all([
-        getAllUsers(1, FETCH_LIMIT),
+      const [users, rbacRoles] = await Promise.all([
+        getAllUsersAllPages(),
         getRbacRoles().catch(() => [] as RbacRole[]),
       ]);
       const roleMap: Record<string, string> = {};

@@ -5,11 +5,10 @@ import {
   X, Activity, Users, Trophy, Award, CircleX,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { getAllUsers, getUserActivity, updateUserVerified, User, UserActivity } from '../../services/usersApi';
+import { getAllUsersAllPages, getUserActivity, updateUserVerified, User, UserActivity } from '../../services/usersApi';
 import { UserAvatar } from '../ui/UserAvatar';
 
 const PAGE_SIZE = 10;
-const FETCH_LIMIT = 100; // backend caps at 100
 
 function formatDate(iso: string | null | undefined) {
   if (!iso) return 'N/A';
@@ -284,8 +283,8 @@ export function UsersList() {
       setLoading(true);
       setError(null);
       const genderParam = gender === 'all' ? undefined : gender;
-      const { users } = await getAllUsers(1, FETCH_LIMIT, undefined, genderParam);
-      setAllUsers(users);
+      // Load every page so search and stats cover all users, not just the first 100.
+      setAllUsers(await getAllUsersAllPages(undefined, genderParam));
     } catch (err: any) {
       setError(err?.message || 'Failed to load users');
     } finally {

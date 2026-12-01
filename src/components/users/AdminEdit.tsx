@@ -5,8 +5,8 @@ import { toast } from 'sonner';
 import { compressImage } from '../../utils/imageUtils';
 import { ALLOWED_IMAGE_ACCEPT, IMAGE_UPLOAD_HINT, validateImageFile } from '../../utils/imageValidation';
 import { useAuth } from '../../contexts/AuthContext';
-import { getAllUsers, updateUser, updateUserPassword, User } from '../../services/usersApi';
-import { assignUserRole, getRbacRoles, type RbacRole } from '../../services/rbacService';
+import { getAllUsersAllPages, updateUser, updateUserPassword, User } from '../../services/usersApi';
+import { assignUserRole, getRbacRoles, type RbacRole } from '../../services/rbacService';
 import { UserAvatar } from '../ui/UserAvatar';
 import { PasswordInput } from '../ui/PasswordInput';
 
@@ -48,7 +48,7 @@ export function AdminEdit() {
     if (!id) return;
     const load = async () => {
       try {
-        const { users } = await getAllUsers(1, 100);
+        const users = await getAllUsersAllPages();
         const found = users.find((u) => u.id === id);
         if (!found) { toast.error('Admin user not found'); navigate('/admins'); return; }
         setAdmin(found);
