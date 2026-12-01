@@ -575,6 +575,7 @@
       "successTitle": "شكراً لك!",
       "successMessage": "تم استلام تسجيلك بنجاح.",
       "errorMessage": "فشل إرسال التسجيل. يرجى المحاولة مرة أخرى.",
+      "alreadyRegistered": "رقم الهاتف هذا مسجّل بالفعل في هذه الفعالية.",
       "errors": {
         "firstNameRequired": "الاسم الأول مطلوب.",
         "lastNameRequired": "اسم العائلة مطلوب.",

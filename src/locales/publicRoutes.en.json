@@ -595,6 +595,7 @@
       "successTitle": "Thank You!",
       "successMessage": "Your registration has been received.",
       "errorMessage": "Failed to submit registration. Please try again.",
+      "alreadyRegistered": "This mobile number is already registered for this event.",
       "errors": {
         "firstNameRequired": "First name is required.",
         "lastNameRequired": "Last name is required.",

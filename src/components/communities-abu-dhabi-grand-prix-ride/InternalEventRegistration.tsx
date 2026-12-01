@@ -186,8 +186,9 @@ export default function InternalEventRegistration({
       setValues(INITIAL);
       setErrors({});
       setSubmitted(true);
-    } catch {
-      toast.error(tf("errorMessage"));
+    } catch (error: any) {
+      // One registration per mobile number per event
+      toast.error(error?.response?.status === 409 ? tf("alreadyRegistered") : tf("errorMessage"));
     } finally {
       setSubmitting(false);
     }
