@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Send, Trash2, Plus, UploadCloud, Image as ImageIcon, Save, Pencil, Copy, FilePlus } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Send, Plus, UploadCloud, Image as ImageIcon, Save, FilePlus, ArrowLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { sendTestBroadcastPush } from '../../services/authApi';
@@ -8,33 +9,13 @@ import { ALLOWED_IMAGE_ACCEPT, IMAGE_UPLOAD_HINT, validateImageFile } from '../.
 import { getAllUsersAllPages, type User } from '../../services/usersApi';
 import { getAllEvents } from '../../services/eventsApi';
 import {
-  listPushCampaigns,
+  getPushCampaign,
   createPushDraft,
   updatePushDraft,
-  deletePushCampaign,
   type PushCampaign,
   type PushDraftInput,
 } from '../../services/pushCampaignsApi';
-import { ConfirmDialog } from '../ui/ConfirmDialog';
 //import { getAllCommunities } from '../../services/communitiesApi';
-
-const HISTORY_PAGE_SIZE = 20;
-
-const AUDIENCE_LABELS: Record<string, string> = {
-  all: 'All users',
-  all_devices: 'All devices',
-  selected_users: 'Selected users',
-  active: 'Active users',
-  event: 'Event participants',
-  chapter: 'Chapter members',
-  staff: 'Staff',
-};
-
-const DELIVERY_LABELS: Record<string, string> = {
-  app: 'App notification',
-  email: 'Email notification',
-  both: 'App + Email',
-};
 
 const parseActions = (raw: string | null): Array<{ title: string; action: string }> => {
   if (!raw) return [];
@@ -97,17 +78,11 @@ export function PushNotifications() {
     eventParticipants: 0,
     chapterMembers: 0,
   });
-  const [history, setHistory] = useState<PushCampaign[]>([]);
-  const [historyTotal, setHistoryTotal] = useState(0);
-  const [historyPage, setHistoryPage] = useState(1);
-  const [historyLoading, setHistoryLoading] = useState(false);
-  const [drafts, setDrafts] = useState<PushCampaign[]>([]);
-  const [draftsLoading, setDraftsLoading] = useState(false);
-  const [sideTab, setSideTab] = useState<'history' | 'drafts'>('history');
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   /** Set while the form holds a saved draft: Save updates it, Send removes it. */
   const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
   const [isSavingDraft, setIsSavingDraft] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState<PushCampaign | null>(null);
 
   // Show a chosen file right away, before it is uploaded; after upload, show the uploaded URL.
   const [localFilePreview, setLocalFilePreview] = useState<string | null>(null);
@@ -247,11 +222,9 @@ export function PushNotifications() {
       });
 
       // The backend records the send in history and removes the draft it came from.
-      // Clear the form so the same notification isn't sent twice by accident.
+      // Clear the form so the same notification isn't sent twice by accident, then show it in the list.
       resetForm();
-      setSideTab('history');
-      void loadHistory(1);
-      void loadDrafts();
+      navigate('/push');
 
       setLastResponse(JSON.stringify(response, null, 2));
       toast.success(t('push.toasts.sent'));
@@ -262,35 +235,6 @@ export function PushNotifications() {
       toast.error(errorPayload?.message || 'Failed to send notification');
     } finally {
       setIsSending(false);
-    }
-  };
-
-  const loadHistory = async (page: number) => {
-    try {
-      setHistoryLoading(true);
-      const { campaigns, pagination } = await listPushCampaigns('sent', page, HISTORY_PAGE_SIZE);
-      setHistory((prev) => (page === 1 ? campaigns : [...prev, ...campaigns]));
-      setHistoryTotal(pagination.total);
-      setHistoryPage(page);
-    } catch (err) {
-      console.error('Failed to load notification history:', err);
-      toast.error('Could not load notification history');
-    } finally {
-      setHistoryLoading(false);
-    }
-  };
-
-  const loadDrafts = async () => {
-    try {
-      setDraftsLoading(true);
-      // Drafts are few; one large page is enough.
-      const { campaigns } = await listPushCampaigns('draft', 1, 100);
-      setDrafts(campaigns);
-    } catch (err) {
-      console.error('Failed to load drafts:', err);
-      toast.error('Could not load drafts');
-    } finally {
-      setDraftsLoading(false);
     }
   };
 
@@ -331,8 +275,7 @@ export function PushNotifications() {
     setScheduleDate(c.scheduleDate || '');
     setScheduleTime(c.scheduleTime || '');
     setEditingDraftId(mode === 'edit-draft' ? c.id : null);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    toast(mode === 'edit-draft' ? 'Draft loaded' : 'Copied into the form. Review it, then send.');
+    if (mode === 'copy') toast('Copied from a sent notification. Review it, then send.');
   };
 
   const handleSaveDraft = async () => {
@@ -376,36 +319,16 @@ export function PushNotifications() {
       } else {
         const saved = await createPushDraft(input);
         setEditingDraftId(saved.id);
+        // Keep the draft in the URL so a refresh reopens it
+        setSearchParams({ draft: saved.id }, { replace: true });
         toast.success('Draft saved');
       }
-      setSideTab('drafts');
-      void loadDrafts();
     } catch (error: any) {
       // The draft may have been deleted elsewhere; the next save creates a new one.
       if (error?.response?.status === 404) setEditingDraftId(null);
       toast.error(error?.response?.data?.message || 'Failed to save draft');
     } finally {
       setIsSavingDraft(false);
-    }
-  };
-
-  const confirmDelete = async () => {
-    const target = deleteTarget;
-    setDeleteTarget(null);
-    if (!target) return;
-    try {
-      await deletePushCampaign(target.id);
-      if (target.status === 'draft') {
-        setDrafts((prev) => prev.filter((d) => d.id !== target.id));
-        if (editingDraftId === target.id) setEditingDraftId(null);
-        toast.success('Draft deleted');
-      } else {
-        setHistory((prev) => prev.filter((h) => h.id !== target.id));
-        setHistoryTotal((n) => Math.max(0, n - 1));
-        toast.success('Removed from history');
-      }
-    } catch (error: any) {
-      toast.error(error?.response?.data?.message || 'Delete failed');
     }
   };
 
@@ -491,14 +414,49 @@ export function PushNotifications() {
     void refreshDebugInfo();
     void fetchAudienceCounts();
     void fetchSelectableUsers();
-    void loadHistory(1);
-    void loadDrafts();
   }, []);
+
+  // /push/create?draft=<id> edits a draft; ?copy=<id> starts a new campaign from a sent one
+  useEffect(() => {
+    const draftId = searchParams.get('draft');
+    const copyId = searchParams.get('copy');
+    const id = draftId || copyId;
+    if (!id || id === editingDraftId) return;
+    let cancelled = false;
+    getPushCampaign(id)
+      .then((c) => {
+        if (cancelled) return;
+        if (draftId && c.status !== 'draft') {
+          toast.error('That draft has already been sent');
+          navigate('/push', { replace: true });
+          return;
+        }
+        loadIntoForm(c, draftId ? 'edit-draft' : 'copy');
+      })
+      .catch(() => {
+        if (cancelled) return;
+        toast.error('Notification not found');
+        navigate('/push', { replace: true });
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl mb-2" style={{ color: '#333' }}>{t('push.title')}</h1>
+        <button
+          type="button"
+          onClick={() => navigate('/push')}
+          className="inline-flex items-center gap-2 mb-3 text-sm hover:underline"
+          style={{ color: '#666' }}
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Back to Push Notifications
+        </button>
+        <h1 className="text-3xl mb-2" style={{ color: '#333' }}>{editingDraftId ? 'Edit Draft' : 'Create Notification'}</h1>
         <p style={{ color: '#666' }}>{t('push.subtitle')}</p>
       </div>
 
@@ -511,7 +469,10 @@ export function PushNotifications() {
             {editingDraftId || title || message ? (
               <button
                 type="button"
-                onClick={resetForm}
+                onClick={() => {
+                  resetForm();
+                  setSearchParams({}, { replace: true });
+                }}
                 className="inline-flex items-center gap-1 px-3 py-1.5 text-sm rounded-lg border border-gray-200 hover:bg-gray-50"
                 style={{ color: '#555' }}
               >
@@ -522,7 +483,7 @@ export function PushNotifications() {
           </div>
           {editingDraftId ? (
             <div className="mb-6 px-4 py-2 rounded-lg text-sm" style={{ backgroundColor: '#FFF9EF', color: '#8A5A00' }}>
-              You are editing a saved draft. "Update Draft" saves your changes; sending it moves it from Drafts to History.
+              You are editing a saved draft. "Update Draft" saves your changes; sending it removes it from Drafts.
             </div>
           ) : null}
           <div className="space-y-6">
@@ -847,7 +808,7 @@ export function PushNotifications() {
           </div>
         </div>
 
-        <div className="p-6 rounded-2xl shadow bg-white">
+        <div className="p-6 rounded-2xl shadow bg-white lg:sticky lg:top-6 self-start">
           <div className="mb-4">
             <h2 className="text-xl" style={{ color: '#333' }}>{t('push.preview')}</h2>
             <p className="text-xs mt-1" style={{ color: '#888' }}>
@@ -875,168 +836,9 @@ export function PushNotifications() {
             </div>
           </div>
 
-          <div className="mt-6">
-            <div className="flex gap-2 mb-3">
-              {([
-                { key: 'history', label: `History (${historyTotal})` },
-                { key: 'drafts', label: `Drafts (${drafts.length})` },
-              ] as const).map((tab) => (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => setSideTab(tab.key)}
-                  className="px-3 py-1.5 text-sm rounded-lg border"
-                  style={
-                    sideTab === tab.key
-                      ? { backgroundColor: '#C12D32', borderColor: '#C12D32', color: '#fff' }
-                      : { backgroundColor: '#fff', borderColor: '#E5E7EB', color: '#555' }
-                  }
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="space-y-2 max-h-128 overflow-auto pr-1">
-              {sideTab === 'history' ? (
-                history.length === 0 ? (
-                  <p className="text-xs" style={{ color: '#999' }}>
-                    {historyLoading ? 'Loading...' : 'No notifications sent yet.'}
-                  </p>
-                ) : (
-                  <>
-                    {history.map((item) => (
-                      <div key={item.id} className="p-3 rounded-lg border border-gray-100" style={{ backgroundColor: '#FAFAFA' }}>
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <div className="text-xs font-medium truncate" style={{ color: '#333' }}>
-                              {item.title || '(No title)'}
-                            </div>
-                            <p className="text-xs mt-1 line-clamp-2" style={{ color: '#666' }}>
-                              {item.body}
-                            </p>
-                            <div className="text-[11px] mt-1" style={{ color: '#888' }}>
-                              {new Date(item.sentAt || item.createdAt).toLocaleString()} • {AUDIENCE_LABELS[item.audienceType] || item.audienceType}
-                              {item.audienceType === 'selected_users' && item.selectedUserIds.length > 0 ? ` (${item.selectedUserIds.length})` : ''}
-                            </div>
-                            <div className="text-[11px]" style={{ color: '#888' }}>
-                              {DELIVERY_LABELS[item.deliveryType] || item.deliveryType}
-                              {item.deliveryType !== 'email' ? ` • ${item.recipientCount} recipients • ${item.readCount} read` : ''}
-                              {item.emailCount > 0 ? ` • ${item.emailCount} emails` : ''}
-                            </div>
-                            {item.createdBy?.fullName ? (
-                              <div className="text-[11px]" style={{ color: '#888' }}>Sent by {item.createdBy.fullName}</div>
-                            ) : null}
-                          </div>
-                          <div className="flex items-center gap-1 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => loadIntoForm(item, 'copy')}
-                              className="p-1 rounded hover:bg-gray-200"
-                              aria-label="Use again"
-                              title="Use again"
-                            >
-                              <Copy className="w-4 h-4" style={{ color: '#777' }} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setDeleteTarget(item)}
-                              className="p-1 rounded hover:bg-gray-200"
-                              aria-label="Remove from history"
-                              title="Remove from history"
-                            >
-                              <Trash2 className="w-4 h-4" style={{ color: '#777' }} />
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                    {history.length < historyTotal ? (
-                      <button
-                        type="button"
-                        onClick={() => void loadHistory(historyPage + 1)}
-                        disabled={historyLoading}
-                        className="w-full py-2 text-xs rounded-lg border border-gray-200 hover:bg-gray-50"
-                        style={{ color: '#555' }}
-                      >
-                        {historyLoading ? 'Loading...' : `Load more (${historyTotal - history.length} left)`}
-                      </button>
-                    ) : null}
-                  </>
-                )
-              ) : drafts.length === 0 ? (
-                <p className="text-xs" style={{ color: '#999' }}>
-                  {draftsLoading ? 'Loading...' : 'No drafts. Use "Save Draft" to keep a campaign for later.'}
-                </p>
-              ) : (
-                drafts.map((item) => (
-                  <div
-                    key={item.id}
-                    className="p-3 rounded-lg border"
-                    style={{
-                      backgroundColor: editingDraftId === item.id ? '#FFF9EF' : '#FAFAFA',
-                      borderColor: editingDraftId === item.id ? '#F0C27B' : '#F3F4F6',
-                    }}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="text-xs font-medium truncate" style={{ color: '#333' }}>
-                          {item.title || '(No title)'}
-                        </div>
-                        <p className="text-xs mt-1 line-clamp-2" style={{ color: '#666' }}>
-                          {item.body}
-                        </p>
-                        <div className="text-[11px] mt-1" style={{ color: '#888' }}>
-                          Saved {new Date(item.updatedAt).toLocaleString()} • {AUDIENCE_LABELS[item.audienceType] || item.audienceType}
-                        </div>
-                        <div className="text-[11px]" style={{ color: '#888' }}>
-                          {DELIVERY_LABELS[item.deliveryType] || item.deliveryType}
-                          {item.createdBy?.fullName ? ` • by ${item.createdBy.fullName}` : ''}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => loadIntoForm(item, 'edit-draft')}
-                          className="p-1 rounded hover:bg-gray-200"
-                          aria-label="Edit draft"
-                          title="Edit"
-                        >
-                          <Pencil className="w-4 h-4" style={{ color: '#777' }} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeleteTarget(item)}
-                          className="p-1 rounded hover:bg-gray-200"
-                          aria-label="Delete draft"
-                          title="Delete"
-                        >
-                          <Trash2 className="w-4 h-4" style={{ color: '#777' }} />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
         </div>
       </div>
 
-      <ConfirmDialog
-        open={deleteTarget !== null}
-        onClose={() => setDeleteTarget(null)}
-        onConfirm={() => void confirmDelete()}
-        title={deleteTarget?.status === 'draft' ? 'Delete draft?' : 'Remove from history?'}
-        message={
-          deleteTarget?.status === 'draft'
-            ? 'This draft will be permanently deleted.'
-            : 'This only removes the record from history. Users who already received the notification keep it.'
-        }
-        confirmLabel={deleteTarget?.status === 'draft' ? 'Delete' : 'Remove'}
-        cancelLabel="Cancel"
-        icon={Trash2}
-      />
     </div>
   );
 }

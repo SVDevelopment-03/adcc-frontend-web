@@ -42,12 +42,37 @@ export interface PushDraftInput {
   scheduleTime?: string;
 }
 
+export interface PushCampaignFilters {
+  q?: string;
+  deliveryType?: string;
+  audienceType?: string;
+  createdBy?: string;
+  /** YYYY-MM-DD, inclusive */
+  from?: string;
+  to?: string;
+}
+
+export interface PushCampaignStats {
+  totalSent: number;
+  drafts: number;
+  totalRecipients: number;
+  totalEmails: number;
+  totalRead: number;
+  readRate: number;
+  senders: Array<{ id: string; fullName: string }>;
+}
+
 export async function listPushCampaigns(
-  status: 'sent' | 'draft',
+  status: 'sent' | 'draft' | 'all',
   page = 1,
-  limit = 20
+  limit = 20,
+  filters: PushCampaignFilters = {}
 ): Promise<{ campaigns: PushCampaign[]; pagination: { page: number; limit: number; total: number; totalPages: number } }> {
-  const response = await api.get('/v1/push-notifications/campaigns', { params: { status, page, limit } });
+  const params: Record<string, string | number> = { status, page, limit };
+  Object.entries(filters).forEach(([k, v]) => {
+    if (v) params[k] = v;
+  });
+  const response = await api.get('/v1/push-notifications/campaigns', { params });
   const data = response.data?.data ?? {};
   return {
     campaigns: data.campaigns ?? [],
@@ -55,7 +80,17 @@ export async function listPushCampaigns(
   };
 }
 
-const toDraftForm = (d: PushDraftInput) => {
+export async function getPushCampaignStats(): Promise<PushCampaignStats> {
+  const response = await api.get('/v1/push-notifications/campaigns/stats');
+  return response.data?.data;
+}
+
+export async function getPushCampaign(id: string): Promise<PushCampaign> {
+  const response = await api.get(`/v1/push-notifications/campaigns/${id}`);
+  return response.data?.data;
+}
+
+const toDraftForm =(d: PushDraftInput) => {
   const form = new FormData();
   // Empty fields are sent too, so clearing a field in the form clears it in the draft.
   form.append('title', d.title);

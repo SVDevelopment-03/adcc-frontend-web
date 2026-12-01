@@ -42,6 +42,7 @@ import { RedirectsManager } from './pages/RedirectsManager';
 import { MediaLibrary } from './media/MediaLibrary';
 import { MediaLibraryUploadBridge } from './media/MediaLibraryUploadBridge';
 import { PushNotifications } from './push/PushNotifications';
+import { PushNotificationsList } from './push/PushNotificationsList';
 import { NewsList } from './news/NewsList';
 import { NewsCreate } from './news/NewsCreate';
 import { NewsEdit } from './news/NewsEdit';
@@ -354,7 +355,8 @@ export function Layout() {
             <Route path="/pages/:pageId" element={withRoleSidebarAccess('pages', <ContentPageEditor />)} />
             <Route path="/partners" element={withRoleSidebarAccess('partners', <PartnersManager />)} />
             <Route path="/media" element={withRoleSidebarAccess('media', <MediaLibrary />)} />
-            <Route path="/push" element={withRoleSidebarAccess('push', <PushNotifications />)} />
+            <Route path="/push" element={withRoleSidebarAccess('push', <PushNotificationsList />)} />
+            <Route path="/push/create" element={withRoleSidebarAccess('push', <PushNotifications />)} />
 
             <Route path="/news" element={withRoleSidebarAccess('news', <NewsList />)} />
             <Route path="/news/create" element={withRoleSidebarAccess('news', <NewsCreate />)} />
