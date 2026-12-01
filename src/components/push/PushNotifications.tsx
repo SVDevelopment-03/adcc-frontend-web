@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Send, Users, Clock, Trash2, Plus, UploadCloud, Image as ImageIcon } from 'lucide-react';
+import { Send, Trash2, Plus, UploadCloud, Image as ImageIcon, Save, Pencil, Copy, FilePlus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { sendTestBroadcastPush } from '../../services/authApi';
@@ -7,19 +7,44 @@ import { uploadToMediaLibrary } from '../../services/mediaApi';
 import { ALLOWED_IMAGE_ACCEPT, IMAGE_UPLOAD_HINT, validateImageFile } from '../../utils/imageValidation';
 import { getAllUsersAllPages, type User } from '../../services/usersApi';
 import { getAllEvents } from '../../services/eventsApi';
+import {
+  listPushCampaigns,
+  createPushDraft,
+  updatePushDraft,
+  deletePushCampaign,
+  type PushCampaign,
+  type PushDraftInput,
+} from '../../services/pushCampaignsApi';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 //import { getAllCommunities } from '../../services/communitiesApi';
 
-interface SentNotificationHistoryItem {
-  id: string;
-  title: string;
-  body: string;
-  audience: string;
-  deliveryType: 'app' | 'email' | 'both';
-  status: 'success' | 'failed';
-  createdAt: string;
-}
+const HISTORY_PAGE_SIZE = 20;
 
-const PUSH_HISTORY_STORAGE_KEY = 'push_notification_history';
+const AUDIENCE_LABELS: Record<string, string> = {
+  all: 'All users',
+  all_devices: 'All devices',
+  selected_users: 'Selected users',
+  active: 'Active users',
+  event: 'Event participants',
+  chapter: 'Chapter members',
+  staff: 'Staff',
+};
+
+const DELIVERY_LABELS: Record<string, string> = {
+  app: 'App notification',
+  email: 'Email notification',
+  both: 'App + Email',
+};
+
+const parseActions = (raw: string | null): Array<{ title: string; action: string }> => {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((a) => a && a.title && a.action) : [];
+  } catch {
+    return [];
+  }
+};
 
 interface AudienceCounts {
   all: number;
@@ -72,7 +97,30 @@ export function PushNotifications() {
     eventParticipants: 0,
     chapterMembers: 0,
   });
-  const [history, setHistory] = useState<SentNotificationHistoryItem[]>([]);
+  const [history, setHistory] = useState<PushCampaign[]>([]);
+  const [historyTotal, setHistoryTotal] = useState(0);
+  const [historyPage, setHistoryPage] = useState(1);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [drafts, setDrafts] = useState<PushCampaign[]>([]);
+  const [draftsLoading, setDraftsLoading] = useState(false);
+  const [sideTab, setSideTab] = useState<'history' | 'drafts'>('history');
+  /** Set while the form holds a saved draft: Save updates it, Send removes it. */
+  const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
+  const [isSavingDraft, setIsSavingDraft] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<PushCampaign | null>(null);
+
+  // Show a chosen file right away, before it is uploaded; after upload, show the uploaded URL.
+  const [localFilePreview, setLocalFilePreview] = useState<string | null>(null);
+  useEffect(() => {
+    if (!selectedFile) {
+      setLocalFilePreview(null);
+      return;
+    }
+    const objectUrl = URL.createObjectURL(selectedFile);
+    setLocalFilePreview(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [selectedFile]);
+  const imagePreviewSrc = localFilePreview || imageUrlInput.trim() || '';
 
   const validateForm = useMemo(() => {
     return (values: { title: string; message: string; scheduleDate: string; scheduleTime: string }) => {
@@ -193,40 +241,22 @@ export function PushNotifications() {
       // Every audience on this page targets app users, so always use the broadcast
       // endpoint (it writes the in-app inbox entry and sends the device push).
       const shouldBroadcastAllDevices = audience === 'all_devices';
-      const response = await sendTestBroadcastPush(
-        shouldBroadcastAllDevices ? { ...nextPayload, audienceType: 'all' } : nextPayload
-      );
+      const response = await sendTestBroadcastPush({
+        ...(shouldBroadcastAllDevices ? { ...nextPayload, audienceType: 'all' } : nextPayload),
+        draftId: editingDraftId || undefined,
+      });
 
-      setHistory((prev) => [
-        {
-          id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-          title: nextPayload.title || 'Notification',
-          body: nextPayload.body,
-          audience: shouldBroadcastAllDevices ? 'all_devices' : audience,
-          deliveryType,
-          status: 'success',
-          createdAt: new Date().toISOString(),
-        },
-        ...prev,
-      ].slice(0, 50));
+      // The backend records the send in history and removes the draft it came from.
+      // Clear the form so the same notification isn't sent twice by accident.
+      resetForm();
+      setSideTab('history');
+      void loadHistory(1);
+      void loadDrafts();
 
       setLastResponse(JSON.stringify(response, null, 2));
       toast.success(t('push.toasts.sent'));
     } catch (error: any) {
       const errorPayload = error?.response?.data || { message: error?.message || 'Unknown error' };
-
-      setHistory((prev) => [
-        {
-          id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-          title: nextPayload.title || 'Notification',
-          body: nextPayload.body,
-          audience,
-          deliveryType,
-          status: 'failed',
-          createdAt: new Date().toISOString(),
-        },
-        ...prev,
-      ].slice(0, 50));
 
       setLastError(JSON.stringify(errorPayload, null, 2));
       toast.error(errorPayload?.message || 'Failed to send notification');
@@ -235,12 +265,148 @@ export function PushNotifications() {
     }
   };
 
-  const deleteHistoryItem = (id: string) => {
-    setHistory((prev) => prev.filter((item) => item.id !== id));
+  const loadHistory = async (page: number) => {
+    try {
+      setHistoryLoading(true);
+      const { campaigns, pagination } = await listPushCampaigns('sent', page, HISTORY_PAGE_SIZE);
+      setHistory((prev) => (page === 1 ? campaigns : [...prev, ...campaigns]));
+      setHistoryTotal(pagination.total);
+      setHistoryPage(page);
+    } catch (err) {
+      console.error('Failed to load notification history:', err);
+      toast.error('Could not load notification history');
+    } finally {
+      setHistoryLoading(false);
+    }
   };
 
-  const clearHistory = () => {
-    setHistory([]);
+  const loadDrafts = async () => {
+    try {
+      setDraftsLoading(true);
+      // Drafts are few; one large page is enough.
+      const { campaigns } = await listPushCampaigns('draft', 1, 100);
+      setDrafts(campaigns);
+    } catch (err) {
+      console.error('Failed to load drafts:', err);
+      toast.error('Could not load drafts');
+    } finally {
+      setDraftsLoading(false);
+    }
+  };
+
+  const resetForm = () => {
+    setTitle('');
+    setMessage('');
+    setImageUrlInput('');
+    setSelectedFile(null);
+    setUploadedMediaName(null);
+    setUploadedMediaSize(null);
+    setUploadedFromUpload(false);
+    setActionsList([]);
+    setNewActionTitle('');
+    setNewActionRoute('');
+    setAudience('all');
+    setDeliveryType('app');
+    setExternalEmails('');
+    setSelectedUserIds([]);
+    setUserSearch('');
+    setScheduleDate('');
+    setScheduleTime('');
+    setTouched({});
+    setErrors({});
+    setEditingDraftId(null);
+  };
+
+  /** Fills the form from a draft (to keep editing it) or a sent campaign (to send it again as a new one). */
+  const loadIntoForm = (c: PushCampaign, mode: 'edit-draft' | 'copy') => {
+    resetForm();
+    setTitle(c.title || '');
+    setMessage(c.body || '');
+    setImageUrlInput(c.image || '');
+    setActionsList(parseActions(c.actions));
+    setAudience(c.audienceType || 'all');
+    setDeliveryType(c.deliveryType || 'app');
+    setExternalEmails(c.externalEmails || '');
+    setSelectedUserIds(c.selectedUserIds || []);
+    setScheduleDate(c.scheduleDate || '');
+    setScheduleTime(c.scheduleTime || '');
+    setEditingDraftId(mode === 'edit-draft' ? c.id : null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    toast(mode === 'edit-draft' ? 'Draft loaded' : 'Copied into the form. Review it, then send.');
+  };
+
+  const handleSaveDraft = async () => {
+    if (isSavingDraft) return;
+    if (isUploading) {
+      toast.error('Wait for the image upload to finish');
+      return;
+    }
+    if (!title.trim() && !message.trim()) {
+      toast.error('Add a title or message before saving a draft');
+      return;
+    }
+    setIsSavingDraft(true);
+    try {
+      let image = imageUrlInput.trim();
+      // Upload a chosen-but-not-uploaded file so the draft keeps the image.
+      if (selectedFile) {
+        const media = await uploadToMediaLibrary(selectedFile, 'galleries');
+        image = media.url;
+        setImageUrlInput(media.url);
+        setUploadedMediaName(media.name || selectedFile.name);
+        setUploadedMediaSize(media.size || selectedFile.size || null);
+        setUploadedFromUpload(true);
+        setSelectedFile(null);
+      }
+      const input: PushDraftInput = {
+        title: title.trim(),
+        body: message.trim(),
+        image: image || undefined,
+        actions: actionsList,
+        audienceType: audience,
+        deliveryType,
+        selectedUserIds: audience === 'selected_users' ? selectedUserIds : [],
+        externalEmails: deliveryType !== 'app' ? externalEmails.trim() || undefined : undefined,
+        scheduleDate: scheduleDate || undefined,
+        scheduleTime: scheduleTime || undefined,
+      };
+      if (editingDraftId) {
+        await updatePushDraft(editingDraftId, input);
+        toast.success('Draft updated');
+      } else {
+        const saved = await createPushDraft(input);
+        setEditingDraftId(saved.id);
+        toast.success('Draft saved');
+      }
+      setSideTab('drafts');
+      void loadDrafts();
+    } catch (error: any) {
+      // The draft may have been deleted elsewhere; the next save creates a new one.
+      if (error?.response?.status === 404) setEditingDraftId(null);
+      toast.error(error?.response?.data?.message || 'Failed to save draft');
+    } finally {
+      setIsSavingDraft(false);
+    }
+  };
+
+  const confirmDelete = async () => {
+    const target = deleteTarget;
+    setDeleteTarget(null);
+    if (!target) return;
+    try {
+      await deletePushCampaign(target.id);
+      if (target.status === 'draft') {
+        setDrafts((prev) => prev.filter((d) => d.id !== target.id));
+        if (editingDraftId === target.id) setEditingDraftId(null);
+        toast.success('Draft deleted');
+      } else {
+        setHistory((prev) => prev.filter((h) => h.id !== target.id));
+        setHistoryTotal((n) => Math.max(0, n - 1));
+        toast.success('Removed from history');
+      }
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || 'Delete failed');
+    }
   };
 
   const handleBlur = (field: 'title' | 'message' | 'scheduleDate' | 'scheduleTime') => {
@@ -315,30 +481,19 @@ export function PushNotifications() {
   };
 
   useEffect(() => {
+    // History now lives on the server; drop the old per-browser copy.
     try {
-      const raw = localStorage.getItem(PUSH_HISTORY_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as SentNotificationHistoryItem[];
-        if (Array.isArray(parsed)) {
-          setHistory(parsed.slice(0, 50));
-        }
-      }
+      localStorage.removeItem('push_notification_history');
     } catch {
-      setHistory([]);
+      // Ignore localStorage failures.
     }
 
     void refreshDebugInfo();
     void fetchAudienceCounts();
     void fetchSelectableUsers();
+    void loadHistory(1);
+    void loadDrafts();
   }, []);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(PUSH_HISTORY_STORAGE_KEY, JSON.stringify(history));
-    } catch {
-      // Ignore localStorage failures.
-    }
-  }, [history]);
 
   return (
     <div className="space-y-6">
@@ -349,7 +504,27 @@ export function PushNotifications() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 p-6 rounded-2xl shadow bg-white">
-          <h2 className="text-xl mb-6 font-semibold" style={{ color: '#222' }}>{t('push.createCampaign')}</h2>
+          <div className="flex items-center justify-between gap-3 mb-6">
+            <h2 className="text-xl font-semibold" style={{ color: '#222' }}>
+              {editingDraftId ? 'Edit Draft' : t('push.createCampaign')}
+            </h2>
+            {editingDraftId || title || message ? (
+              <button
+                type="button"
+                onClick={resetForm}
+                className="inline-flex items-center gap-1 px-3 py-1.5 text-sm rounded-lg border border-gray-200 hover:bg-gray-50"
+                style={{ color: '#555' }}
+              >
+                <FilePlus className="w-4 h-4" />
+                <span>New campaign</span>
+              </button>
+            ) : null}
+          </div>
+          {editingDraftId ? (
+            <div className="mb-6 px-4 py-2 rounded-lg text-sm" style={{ backgroundColor: '#FFF9EF', color: '#8A5A00' }}>
+              You are editing a saved draft. "Update Draft" saves your changes; sending it moves it from Drafts to History.
+            </div>
+          ) : null}
           <div className="space-y-6">
             <div>
               <label className="block text-sm mb-2" style={{ color: '#666' }}>{t('push.campaignTitle')}</label>
@@ -387,7 +562,7 @@ export function PushNotifications() {
                     <ImageIcon className="w-6 h-6 text-gray-500" />
                   </div>
                   <div>
-                    <div className="text-sm text-gray-700">Upload an image or paste a URL</div>
+                    <div className="text-sm text-gray-700">Upload an image</div>
                     <div className="text-xs text-gray-500">{IMAGE_UPLOAD_HINT}</div>
                   </div>
                 </div>
@@ -402,20 +577,10 @@ export function PushNotifications() {
                     <UploadCloud className="w-4 h-4" />
                     <span className="text-sm text-gray-700">Choose file</span>
                   </label>
-                  {selectedFile ? <div className="text-sm text-gray-600 ml-2">{selectedFile.name}</div> : null}
                   {selectedFile ? (
-                    <button
-                      type="button"
-                      onClick={() => setSelectedFile(null)}
-                      className="text-gray-400 hover:text-red-600 text-sm"
-                      aria-label="Remove selected file"
-                    >
-                      ✕
-                    </button>
-                  ) : null}
                   <button
                     type="button"
-                    disabled={!selectedFile || isUploading}
+                    disabled={isUploading}
                     onClick={async () => {
                       if (!selectedFile) return;
                       try {
@@ -438,52 +603,41 @@ export function PushNotifications() {
                   >
                     {isUploading ? 'Uploading...' : 'Upload & Use'}
                   </button>
+                  ) : null}
                 </div>
               </div>
-              <div className="mt-3">
-                <input
-                  type="text"
-                  placeholder="Or use an image URL: https://example.com/image.jpg"
-                  className="w-full px-4 py-2 rounded-lg border border-gray-200"
-                  value={imageUrlInput}
-                  onChange={(e) => {
-                    setImageUrlInput(e.target.value);
-                    setUploadedFromUpload(false);
-                    setUploadedMediaName(null);
-                    setUploadedMediaSize(null);
-                  }}
-                />
-              </div>
-              {imageUrlInput ? (
-                <div className="mt-3">
-                  <img src={imageUrlInput} alt="preview" className="max-h-48 rounded-lg shadow-sm object-cover w-full" />
-                </div>
-              ) : null}
-              {uploadedFromUpload && uploadedMediaName ? (
+              {imagePreviewSrc ? (
                 <div className="mt-3 p-3 rounded-lg border bg-white flex items-center gap-4">
-                  <div className="w-24 h-24 rounded overflow-hidden border bg-gray-50">
-                    <img src={imageUrlInput} alt={uploadedMediaName} className="object-cover w-full h-full" />
+                  <div className="w-28 h-28 rounded overflow-hidden border bg-gray-50 shrink-0">
+                    <img src={imagePreviewSrc} alt="Notification image preview" className="object-cover w-full h-full" />
                   </div>
-                  <div className="flex-1">
-                    <div className="text-sm font-medium text-gray-800 truncate">{uploadedMediaName}</div>
-                    {uploadedMediaSize ? <div className="text-xs text-gray-500">{(uploadedMediaSize / 1024).toFixed(1)} KB</div> : null}
-                    <div className="text-xs text-gray-500 mt-1">Uploaded via media library</div>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-medium text-gray-800 truncate">
+                      {selectedFile ? selectedFile.name : uploadedMediaName || 'Notification image'}
+                    </div>
+                    {selectedFile || uploadedMediaSize ? (
+                      <div className="text-xs text-gray-500">{(((selectedFile?.size ?? uploadedMediaSize) || 0) / 1024).toFixed(1)} KB</div>
+                    ) : null}
+                    <div className="text-xs mt-1" style={{ color: selectedFile ? '#B45309' : '#6B7280' }}>
+                      {selectedFile
+                        ? 'Not uploaded yet. Click "Upload & Use", or it uploads when you send or save the draft.'
+                        : 'Uploaded to media library'}
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setImageUrlInput('');
-                        setUploadedMediaName(null);
-                        setUploadedMediaSize(null);
-                        setUploadedFromUpload(false);
-                        toast('Image removed');
-                      }}
-                      className="px-3 py-1 border rounded bg-white"
-                    >
-                      Remove
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    disabled={isUploading}
+                    onClick={() => {
+                      setSelectedFile(null);
+                      setImageUrlInput('');
+                      setUploadedMediaName(null);
+                      setUploadedMediaSize(null);
+                      setUploadedFromUpload(false);
+                    }}
+                    className="px-3 py-1 border rounded bg-white text-sm hover:bg-gray-50"
+                  >
+                    Remove
+                  </button>
                 </div>
               ) : null}
             </div>
@@ -664,14 +818,26 @@ export function PushNotifications() {
                 <p className="mt-1 text-sm text-red-600">{errors.schedule}</p>
               ) : null}
             </div>
-            <div className="mt-4">
+            <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  void handleSaveDraft();
+                }}
+                disabled={isSavingDraft || isSending}
+                className="flex items-center justify-center gap-2 px-6 py-3 rounded-xl border border-gray-300 bg-white shadow-sm hover:bg-gray-50"
+                style={{ color: '#333', opacity: isSavingDraft ? 0.7 : 1 }}
+              >
+                <Save className="w-5 h-5" />
+                <span>{isSavingDraft ? 'Saving...' : editingDraftId ? 'Update Draft' : 'Save Draft'}</span>
+              </button>
               <button
                 type="button"
                 onClick={() => {
                   void handleSend();
                 }}
-                disabled={isSending}
-                className="w-full flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-white shadow-md"
+                disabled={isSending || isSavingDraft}
+                className="sm:col-span-2 flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-white shadow-md"
                 style={{ background: 'linear-gradient(90deg,#C12D32,#A81F25)', opacity: isSending ? 0.7 : 1 }}
               >
                 <Send className="w-5 h-5" />
@@ -682,25 +848,17 @@ export function PushNotifications() {
         </div>
 
         <div className="p-6 rounded-2xl shadow bg-white">
-          <div className="flex items-center justify-between mb-6">
+          <div className="mb-4">
             <h2 className="text-xl" style={{ color: '#333' }}>{t('push.preview')}</h2>
-            {history.length > 0 ? (
-              <button
-                type="button"
-                onClick={clearHistory}
-                className="flex items-center gap-1 px-2 py-1 text-xs rounded border border-gray-200"
-                style={{ color: '#666' }}
-              >
-                <Trash2 className="w-3 h-3" />
-                <span>Clear</span>
-              </button>
-            ) : null}
+            <p className="text-xs mt-1" style={{ color: '#888' }}>
+              Live preview – how your notification will look. Updates as you type.
+            </p>
           </div>
           <div className="p-4 rounded-xl" style={{ backgroundColor: '#FFF9EF' }}>
             <div className="flex items-start gap-3">
               <div className="w-16 h-16 rounded-lg overflow-hidden bg-white flex items-center justify-center border">
-                {imageUrlInput ? (
-                  <img src={imageUrlInput} alt="preview" className="object-cover w-full h-full" />
+                {imagePreviewSrc ? (
+                  <img src={imagePreviewSrc} alt="preview" className="object-cover w-full h-full" />
                 ) : (
                   <div className="text-gray-400"><ImageIcon className="w-6 h-6" /></div>
                 )}
@@ -717,45 +875,168 @@ export function PushNotifications() {
             </div>
           </div>
 
-          <div className="mt-4 space-y-2 max-h-80 overflow-auto">
-            {history.length === 0 ? (
-              <p className="text-xs" style={{ color: '#999' }}>
-                No notification history yet.
-              </p>
-            ) : (
-              history.map((item) => (
-                <div key={item.id} className="p-3 rounded-lg border border-gray-100" style={{ backgroundColor: '#FAFAFA' }}>
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="text-xs font-medium truncate" style={{ color: '#333' }}>
-                        {item.title}
+          <div className="mt-6">
+            <div className="flex gap-2 mb-3">
+              {([
+                { key: 'history', label: `History (${historyTotal})` },
+                { key: 'drafts', label: `Drafts (${drafts.length})` },
+              ] as const).map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setSideTab(tab.key)}
+                  className="px-3 py-1.5 text-sm rounded-lg border"
+                  style={
+                    sideTab === tab.key
+                      ? { backgroundColor: '#C12D32', borderColor: '#C12D32', color: '#fff' }
+                      : { backgroundColor: '#fff', borderColor: '#E5E7EB', color: '#555' }
+                  }
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="space-y-2 max-h-128 overflow-auto pr-1">
+              {sideTab === 'history' ? (
+                history.length === 0 ? (
+                  <p className="text-xs" style={{ color: '#999' }}>
+                    {historyLoading ? 'Loading...' : 'No notifications sent yet.'}
+                  </p>
+                ) : (
+                  <>
+                    {history.map((item) => (
+                      <div key={item.id} className="p-3 rounded-lg border border-gray-100" style={{ backgroundColor: '#FAFAFA' }}>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="text-xs font-medium truncate" style={{ color: '#333' }}>
+                              {item.title || '(No title)'}
+                            </div>
+                            <p className="text-xs mt-1 line-clamp-2" style={{ color: '#666' }}>
+                              {item.body}
+                            </p>
+                            <div className="text-[11px] mt-1" style={{ color: '#888' }}>
+                              {new Date(item.sentAt || item.createdAt).toLocaleString()} • {AUDIENCE_LABELS[item.audienceType] || item.audienceType}
+                              {item.audienceType === 'selected_users' && item.selectedUserIds.length > 0 ? ` (${item.selectedUserIds.length})` : ''}
+                            </div>
+                            <div className="text-[11px]" style={{ color: '#888' }}>
+                              {DELIVERY_LABELS[item.deliveryType] || item.deliveryType}
+                              {item.deliveryType !== 'email' ? ` • ${item.recipientCount} recipients • ${item.readCount} read` : ''}
+                              {item.emailCount > 0 ? ` • ${item.emailCount} emails` : ''}
+                            </div>
+                            {item.createdBy?.fullName ? (
+                              <div className="text-[11px]" style={{ color: '#888' }}>Sent by {item.createdBy.fullName}</div>
+                            ) : null}
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => loadIntoForm(item, 'copy')}
+                              className="p-1 rounded hover:bg-gray-200"
+                              aria-label="Use again"
+                              title="Use again"
+                            >
+                              <Copy className="w-4 h-4" style={{ color: '#777' }} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget(item)}
+                              className="p-1 rounded hover:bg-gray-200"
+                              aria-label="Remove from history"
+                              title="Remove from history"
+                            >
+                              <Trash2 className="w-4 h-4" style={{ color: '#777' }} />
+                            </button>
+                          </div>
+                        </div>
                       </div>
-                      <p className="text-xs mt-1 line-clamp-2" style={{ color: '#666' }}>
-                        {item.body}
-                      </p>
-                      <div className="text-[11px] mt-1" style={{ color: '#888' }}>
-                        {new Date(item.createdAt).toLocaleString()} • {item.audience} • {item.status}
+                    ))}
+                    {history.length < historyTotal ? (
+                      <button
+                        type="button"
+                        onClick={() => void loadHistory(historyPage + 1)}
+                        disabled={historyLoading}
+                        className="w-full py-2 text-xs rounded-lg border border-gray-200 hover:bg-gray-50"
+                        style={{ color: '#555' }}
+                      >
+                        {historyLoading ? 'Loading...' : `Load more (${historyTotal - history.length} left)`}
+                      </button>
+                    ) : null}
+                  </>
+                )
+              ) : drafts.length === 0 ? (
+                <p className="text-xs" style={{ color: '#999' }}>
+                  {draftsLoading ? 'Loading...' : 'No drafts. Use "Save Draft" to keep a campaign for later.'}
+                </p>
+              ) : (
+                drafts.map((item) => (
+                  <div
+                    key={item.id}
+                    className="p-3 rounded-lg border"
+                    style={{
+                      backgroundColor: editingDraftId === item.id ? '#FFF9EF' : '#FAFAFA',
+                      borderColor: editingDraftId === item.id ? '#F0C27B' : '#F3F4F6',
+                    }}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-xs font-medium truncate" style={{ color: '#333' }}>
+                          {item.title || '(No title)'}
+                        </div>
+                        <p className="text-xs mt-1 line-clamp-2" style={{ color: '#666' }}>
+                          {item.body}
+                        </p>
+                        <div className="text-[11px] mt-1" style={{ color: '#888' }}>
+                          Saved {new Date(item.updatedAt).toLocaleString()} • {AUDIENCE_LABELS[item.audienceType] || item.audienceType}
+                        </div>
+                        <div className="text-[11px]" style={{ color: '#888' }}>
+                          {DELIVERY_LABELS[item.deliveryType] || item.deliveryType}
+                          {item.createdBy?.fullName ? ` • by ${item.createdBy.fullName}` : ''}
+                        </div>
                       </div>
-                      <div className="text-[11px]" style={{ color: '#888' }}>
-                        {item.deliveryType === 'app' ? 'App notification' : item.deliveryType === 'email' ? 'Email notification' : 'Both'}
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => loadIntoForm(item, 'edit-draft')}
+                          className="p-1 rounded hover:bg-gray-200"
+                          aria-label="Edit draft"
+                          title="Edit"
+                        >
+                          <Pencil className="w-4 h-4" style={{ color: '#777' }} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget(item)}
+                          className="p-1 rounded hover:bg-gray-200"
+                          aria-label="Delete draft"
+                          title="Delete"
+                        >
+                          <Trash2 className="w-4 h-4" style={{ color: '#777' }} />
+                        </button>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => deleteHistoryItem(item.id)}
-                      className="p-1 rounded hover:bg-gray-200"
-                      aria-label="Delete history item"
-                      title="Delete"
-                    >
-                      <Trash2 className="w-4 h-4" style={{ color: '#777' }} />
-                    </button>
                   </div>
-                </div>
-              ))
-            )}
+                ))
+              )}
+            </div>
           </div>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => void confirmDelete()}
+        title={deleteTarget?.status === 'draft' ? 'Delete draft?' : 'Remove from history?'}
+        message={
+          deleteTarget?.status === 'draft'
+            ? 'This draft will be permanently deleted.'
+            : 'This only removes the record from history. Users who already received the notification keep it.'
+        }
+        confirmLabel={deleteTarget?.status === 'draft' ? 'Delete' : 'Remove'}
+        cancelLabel="Cancel"
+        icon={Trash2}
+      />
     </div>
   );
 }

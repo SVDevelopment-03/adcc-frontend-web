@@ -220,6 +220,8 @@ export interface PushNotificationPayload {
   communityId?: string;
   image?: string;
   actions?: any;
+  /** When sending a saved draft: the backend removes the draft after it is sent. */
+  draftId?: string;
 }
 
 // Send web push notification to staff (admin/staff users)
@@ -269,6 +271,7 @@ export const sendTestBroadcastPush = async (
     if ((payload as any).image) formData.append('image', (payload as any).image);
     if ((payload as any).actions) formData.append('actions', typeof (payload as any).actions === 'string' ? (payload as any).actions : JSON.stringify((payload as any).actions));
     if (payload.scheduleTime) formData.append('scheduleTime', payload.scheduleTime);
+    if (payload.draftId) formData.append('draftId', payload.draftId);
 
     const response = await api.post<SendStaffWebPushResponse>(
       '/v1/push-notifications/test-broadcast',
