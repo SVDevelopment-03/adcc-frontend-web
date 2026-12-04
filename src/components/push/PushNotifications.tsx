@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Send, Plus, UploadCloud, Image as ImageIcon, Save, FilePlus, ArrowLeft } from 'lucide-react';
+import { Send, Plus, UploadCloud, Image as ImageIcon, Save, FilePlus, ArrowLeft, Clock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { sendTestBroadcastPush } from '../../services/authApi';
@@ -12,6 +12,8 @@ import {
   getPushCampaign,
   createPushDraft,
   updatePushDraft,
+  updateSentPushCampaign,
+  schedulePushCampaign,
   type PushCampaign,
   type PushDraftInput,
 } from '../../services/pushCampaignsApi';
@@ -26,6 +28,11 @@ const parseActions = (raw: string | null): Array<{ title: string; action: string
     return [];
   }
 };
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+/** Local YYYY-MM-DD / HH:mm for date and time inputs. */
+const toLocalDate = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+const toLocalTime = (d: Date) => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 
 interface AudienceCounts {
   all: number;
@@ -83,6 +90,11 @@ export function PushNotifications() {
   /** Set while the form holds a saved draft: Save updates it, Send removes it. */
   const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
   const [isSavingDraft, setIsSavingDraft] = useState(false);
+  /** Set while the form edits a notification that was already sent: only its content can change. */
+  const [editingSentId, setEditingSentId] = useState<string | null>(null);
+  /** True when the draft being edited is currently scheduled. */
+  const [editingIsScheduled, setEditingIsScheduled] = useState(false);
+  const [isSavingSent, setIsSavingSent] = useState(false);
 
   // Show a chosen file right away, before it is uploaded; after upload, show the uploaded URL.
   const [localFilePreview, setLocalFilePreview] = useState<string | null>(null);
@@ -112,6 +124,8 @@ export function PushNotifications() {
       const hasTime = Boolean(values.scheduleTime);
       if ((hasDate && !hasTime) || (!hasDate && hasTime)) {
         nextErrors.schedule = t('push.validation.scheduleIncomplete');
+      } else if (hasDate && hasTime && new Date(`${values.scheduleDate}T${values.scheduleTime}`).getTime() <= Date.now()) {
+        nextErrors.schedule = 'Pick a time in the future';
       }
 
       return nextErrors;
@@ -190,11 +204,7 @@ export function PushNotifications() {
       return;
     }
 
-    // The backend has no scheduler yet, so a scheduled send would go out immediately.
-    if (values.scheduleDate || values.scheduleTime) {
-      toast.error('Scheduling is not available yet. Clear the schedule to send now.');
-      return;
-    }
+    const isScheduling = Boolean(values.scheduleDate && values.scheduleTime);
 
     // console.log('📤 Push payload:', nextPayload);
 
@@ -213,11 +223,38 @@ export function PushNotifications() {
         setSelectedFile(null);
       }
 
+      if (isScheduling) {
+        // Local date + time from the form, sent as an absolute time so the server's timezone doesn't matter
+        const scheduledAt = new Date(`${values.scheduleDate}T${values.scheduleTime}`);
+        await schedulePushCampaign(
+          {
+            title: values.title.trim(),
+            body: values.message.trim(),
+            image: nextPayload.image,
+            actions: actionsList,
+            audienceType: audience,
+            deliveryType,
+            selectedUserIds: audience === 'selected_users' ? selectedUserIds : [],
+            externalEmails: deliveryType !== 'app' ? externalEmails.trim() || undefined : undefined,
+            scheduleDate: values.scheduleDate,
+            scheduleTime: values.scheduleTime,
+          },
+          scheduledAt.toISOString(),
+          editingDraftId
+        );
+        resetForm();
+        navigate('/push');
+        toast.success(
+          `Scheduled for ${scheduledAt.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`
+        );
+        return;
+      }
+
       // Every audience on this page targets app users, so always use the broadcast
       // endpoint (it writes the in-app inbox entry and sends the device push).
-      const shouldBroadcastAllDevices = audience === 'all_devices';
+      // The backend resolves 'all_devices' like 'all'; keeping it records what the admin picked
       const response = await sendTestBroadcastPush({
-        ...(shouldBroadcastAllDevices ? { ...nextPayload, audienceType: 'all' } : nextPayload),
+        ...nextPayload,
         draftId: editingDraftId || undefined,
       });
 
@@ -232,7 +269,7 @@ export function PushNotifications() {
       const errorPayload = error?.response?.data || { message: error?.message || 'Unknown error' };
 
       setLastError(JSON.stringify(errorPayload, null, 2));
-      toast.error(errorPayload?.message || 'Failed to send notification');
+      toast.error(errorPayload?.message || (isScheduling ? 'Failed to schedule notification' : 'Failed to send notification'));
     } finally {
       setIsSending(false);
     }
@@ -259,10 +296,12 @@ export function PushNotifications() {
     setTouched({});
     setErrors({});
     setEditingDraftId(null);
+    setEditingSentId(null);
+    setEditingIsScheduled(false);
   };
 
   /** Fills the form from a draft (to keep editing it) or a sent campaign (to send it again as a new one). */
-  const loadIntoForm = (c: PushCampaign, mode: 'edit-draft' | 'copy') => {
+  const loadIntoForm = (c: PushCampaign, mode: 'edit-draft' | 'edit-sent' | 'copy') => {
     resetForm();
     setTitle(c.title || '');
     setMessage(c.body || '');
@@ -272,9 +311,18 @@ export function PushNotifications() {
     setDeliveryType(c.deliveryType || 'app');
     setExternalEmails(c.externalEmails || '');
     setSelectedUserIds(c.selectedUserIds || []);
-    setScheduleDate(c.scheduleDate || '');
-    setScheduleTime(c.scheduleTime || '');
+    // Scheduled ones are shown in this admin's local time; a copy starts unscheduled
+    if (mode !== 'copy' && c.status === 'scheduled' && c.scheduledAt) {
+      const at = new Date(c.scheduledAt);
+      setScheduleDate(toLocalDate(at));
+      setScheduleTime(toLocalTime(at));
+    } else if (mode === 'edit-draft') {
+      setScheduleDate(c.scheduleDate || '');
+      setScheduleTime(c.scheduleTime || '');
+    }
+    setEditingIsScheduled(mode === 'edit-draft' && c.status === 'scheduled');
     setEditingDraftId(mode === 'edit-draft' ? c.id : null);
+    setEditingSentId(mode === 'edit-sent' ? c.id : null);
     if (mode === 'copy') toast('Copied from a sent notification. Review it, then send.');
   };
 
@@ -315,7 +363,8 @@ export function PushNotifications() {
       };
       if (editingDraftId) {
         await updatePushDraft(editingDraftId, input);
-        toast.success('Draft updated');
+        toast.success(editingIsScheduled ? 'Moved to drafts. It will not be sent until you schedule or send it.' : 'Draft updated');
+        setEditingIsScheduled(false);
       } else {
         const saved = await createPushDraft(input);
         setEditingDraftId(saved.id);
@@ -329,6 +378,45 @@ export function PushNotifications() {
       toast.error(error?.response?.data?.message || 'Failed to save draft');
     } finally {
       setIsSavingDraft(false);
+    }
+  };
+
+  /** Saves content changes to a sent notification (history + users' in-app inbox). */
+  const handleSaveSent = async () => {
+    if (!editingSentId || isSavingSent) return;
+    if (isUploading) {
+      toast.error('Wait for the image upload to finish');
+      return;
+    }
+    const nextErrors = validateForm({ title, message, scheduleDate: '', scheduleTime: '' });
+    setErrors(nextErrors);
+    setTouched((prev) => ({ ...prev, title: true, message: true }));
+    if (Object.keys(nextErrors).length > 0) {
+      toast.error(t('push.validation.fixErrors'));
+      return;
+    }
+    setIsSavingSent(true);
+    try {
+      let image = imageUrlInput.trim();
+      if (selectedFile) {
+        const media = await uploadToMediaLibrary(selectedFile, 'galleries');
+        image = media.url;
+        setImageUrlInput(media.url);
+        setSelectedFile(null);
+      }
+      await updateSentPushCampaign(editingSentId, {
+        title: title.trim(),
+        body: message.trim(),
+        image: image || undefined,
+        actions: actionsList,
+      });
+      toast.success('Notification updated');
+      resetForm();
+      navigate('/push');
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || 'Failed to update notification');
+    } finally {
+      setIsSavingSent(false);
     }
   };
 
@@ -416,22 +504,30 @@ export function PushNotifications() {
     void fetchSelectableUsers();
   }, []);
 
-  // /push/create?draft=<id> edits a draft; ?copy=<id> starts a new campaign from a sent one
+  // /push/create?draft=<id> edits a draft; ?edit=<id> edits a sent one; ?copy=<id> starts a new campaign from a sent one
   useEffect(() => {
     const draftId = searchParams.get('draft');
+    const editId = searchParams.get('edit');
     const copyId = searchParams.get('copy');
-    const id = draftId || copyId;
-    if (!id || id === editingDraftId) return;
+    const id = draftId || editId || copyId;
+    if (!id || id === editingDraftId || id === editingSentId) return;
     let cancelled = false;
     getPushCampaign(id)
       .then((c) => {
         if (cancelled) return;
-        if (draftId && c.status !== 'draft') {
-          toast.error('That draft has already been sent');
+        if (draftId && c.status !== 'draft' && c.status !== 'scheduled') {
+          toast.error(c.status === 'sending' ? 'That notification is being sent right now' : 'That draft has already been sent');
           navigate('/push', { replace: true });
           return;
         }
-        loadIntoForm(c, draftId ? 'edit-draft' : 'copy');
+        // A draft opened via ?edit= is simply edited as a draft
+        if (editId && c.status === 'sending') {
+          toast.error('That notification is being sent right now');
+          navigate('/push', { replace: true });
+          return;
+        }
+        const editable = c.status === 'draft' || c.status === 'scheduled';
+        loadIntoForm(c, editable && (draftId || editId) ? 'edit-draft' : editId ? 'edit-sent' : 'copy');
       })
       .catch(() => {
         if (cancelled) return;
@@ -456,7 +552,9 @@ export function PushNotifications() {
           <ArrowLeft className="w-4 h-4" />
           Back to Push Notifications
         </button>
-        <h1 className="text-3xl mb-2" style={{ color: '#333' }}>{editingDraftId ? 'Edit Draft' : 'Create Notification'}</h1>
+        <h1 className="text-3xl mb-2" style={{ color: '#333' }}>
+          {editingSentId ? 'Edit Notification' : editingIsScheduled ? 'Edit Scheduled Notification' : editingDraftId ? 'Edit Draft' : 'Create Notification'}
+        </h1>
         <p style={{ color: '#666' }}>{t('push.subtitle')}</p>
       </div>
 
@@ -464,9 +562,9 @@ export function PushNotifications() {
         <div className="lg:col-span-2 p-6 rounded-2xl shadow bg-white">
           <div className="flex items-center justify-between gap-3 mb-6">
             <h2 className="text-xl font-semibold" style={{ color: '#222' }}>
-              {editingDraftId ? 'Edit Draft' : t('push.createCampaign')}
+              {editingSentId ? 'Edit Notification' : editingIsScheduled ? 'Edit Scheduled Notification' : editingDraftId ? 'Edit Draft' : t('push.createCampaign')}
             </h2>
-            {editingDraftId || title || message ? (
+            {!editingSentId && (editingDraftId || title || message) ? (
               <button
                 type="button"
                 onClick={() => {
@@ -481,9 +579,21 @@ export function PushNotifications() {
               </button>
             ) : null}
           </div>
-          {editingDraftId ? (
+          {editingDraftId && editingIsScheduled ? (
+            <div className="mb-6 px-4 py-2 rounded-lg text-sm" style={{ backgroundColor: '#EFF6FF', color: '#1E40AF' }}>
+              This notification is scheduled. "Update Schedule" saves your changes and keeps it scheduled; "Save as Draft"
+              takes it off the schedule; clearing the date and time and pressing Send sends it now.
+            </div>
+          ) : editingDraftId ? (
             <div className="mb-6 px-4 py-2 rounded-lg text-sm" style={{ backgroundColor: '#FFF9EF', color: '#8A5A00' }}>
-              You are editing a saved draft. "Update Draft" saves your changes; sending it removes it from Drafts.
+              You are editing a saved draft. "Update Draft" saves your changes; sending or scheduling it removes it from Drafts.
+            </div>
+          ) : null}
+          {editingSentId ? (
+            <div className="mb-6 px-4 py-2 rounded-lg text-sm" style={{ backgroundColor: '#EFF6FF', color: '#1E40AF' }}>
+              You are editing a notification that was already sent. Changes to the title, message, image and actions
+              update it in every recipient's in-app notifications. Push alerts and emails already delivered can't be
+              changed, and the audience stays the same.
             </div>
           ) : null}
           <div className="space-y-6">
@@ -661,6 +771,7 @@ export function PushNotifications() {
               </div>
             </div>
             
+            <fieldset disabled={Boolean(editingSentId)} className={`space-y-6 ${editingSentId ? 'opacity-60' : ''}`}>
             <div>
               <label className="block text-sm mb-2" style={{ color: '#666' }}>{t('push.audience')}</label>
               <select
@@ -762,6 +873,7 @@ export function PushNotifications() {
               <div className="grid grid-cols-2 gap-4">
                 <input
                   type="date"
+                  min={toLocalDate(new Date())}
                   className={`px-4 py-2 rounded-lg border ${touched.scheduleDate && errors.schedule ? 'border-red-500' : 'border-gray-200'}`}
                   value={scheduleDate}
                   onChange={(e) => setScheduleDate(e.target.value)}
@@ -777,8 +889,50 @@ export function PushNotifications() {
               </div>
               {(touched.scheduleDate || touched.scheduleTime) && errors.schedule ? (
                 <p className="mt-1 text-sm text-red-600">{errors.schedule}</p>
-              ) : null}
+              ) : scheduleDate || scheduleTime ? (
+                <div className="mt-1 flex items-center gap-3 text-xs" style={{ color: '#888' }}>
+                  <span>Your local time. Leave empty to send immediately.</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setScheduleDate('');
+                      setScheduleTime('');
+                    }}
+                    className="underline hover:no-underline"
+                  >
+                    Clear schedule
+                  </button>
+                </div>
+              ) : (
+                <p className="mt-1 text-xs" style={{ color: '#888' }}>Leave empty to send immediately.</p>
+              )}
             </div>
+            </fieldset>
+            {editingSentId ? (
+              <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <button
+                  type="button"
+                  onClick={() => navigate('/push')}
+                  disabled={isSavingSent}
+                  className="flex items-center justify-center gap-2 px-6 py-3 rounded-xl border border-gray-300 bg-white shadow-sm hover:bg-gray-50"
+                  style={{ color: '#333' }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void handleSaveSent();
+                  }}
+                  disabled={isSavingSent}
+                  className="sm:col-span-2 flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-white shadow-md"
+                  style={{ background: 'linear-gradient(90deg,#C12D32,#A81F25)', opacity: isSavingSent ? 0.7 : 1 }}
+                >
+                  <Save className="w-5 h-5" />
+                  <span>{isSavingSent ? 'Saving...' : 'Save Changes'}</span>
+                </button>
+              </div>
+            ) : (
             <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
               <button
                 type="button"
@@ -790,7 +944,7 @@ export function PushNotifications() {
                 style={{ color: '#333', opacity: isSavingDraft ? 0.7 : 1 }}
               >
                 <Save className="w-5 h-5" />
-                <span>{isSavingDraft ? 'Saving...' : editingDraftId ? 'Update Draft' : 'Save Draft'}</span>
+                <span>{isSavingDraft ? 'Saving...' : editingIsScheduled ? 'Save as Draft' : editingDraftId ? 'Update Draft' : 'Save Draft'}</span>
               </button>
               <button
                 type="button"
@@ -801,10 +955,21 @@ export function PushNotifications() {
                 className="sm:col-span-2 flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-white shadow-md"
                 style={{ background: 'linear-gradient(90deg,#C12D32,#A81F25)', opacity: isSending ? 0.7 : 1 }}
               >
-                <Send className="w-5 h-5" />
-                <span>{isSending ? t('push.sending') : t('push.sendNotification')}</span>
+                {scheduleDate && scheduleTime ? <Clock className="w-5 h-5" /> : <Send className="w-5 h-5" />}
+                <span>
+                  {scheduleDate && scheduleTime
+                    ? isSending
+                      ? 'Scheduling...'
+                      : editingIsScheduled
+                        ? 'Update Schedule'
+                        : 'Schedule Notification'
+                    : isSending
+                      ? t('push.sending')
+                      : t('push.sendNotification')}
+                </span>
               </button>
             </div>
+            )}
           </div>
         </div>
 

@@ -7,7 +7,6 @@ import {
   Send,
   FileText,
   Users,
-  Eye,
   Calendar,
   Mail,
   Smartphone,
@@ -16,6 +15,8 @@ import {
   Trash2,
   Image as ImageIcon,
   Bell,
+  Clock,
+  AlertCircle,
 } from 'lucide-react';
 import {
   listPushCampaigns,
@@ -50,6 +51,18 @@ const DELIVERY_COLORS: Record<string, string> = {
   both: '#10B981',
 };
 
+const STATUS_BADGES: Record<PushCampaign['status'], { label: string; color: string }> = {
+  draft: { label: 'Draft', color: '#F59E0B' },
+  scheduled: { label: 'Scheduled', color: '#3B82F6' },
+  sending: { label: 'Sending', color: '#8B5CF6' },
+  sent: { label: 'Sent', color: '#10B981' },
+};
+
+const formatWhen = (iso: string) =>
+  new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+type StatusFilter = 'all' | 'sent' | 'draft' | 'scheduled';
+
 const selectClass =
   'w-full px-4 py-2 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-red-600';
 
@@ -66,7 +79,7 @@ export function PushNotificationsList() {
   // Filters
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'sent' | 'draft'>('all');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [deliveryFilter, setDeliveryFilter] = useState('');
   const [audienceFilter, setAudienceFilter] = useState('');
   const [senderFilter, setSenderFilter] = useState('');
@@ -99,8 +112,9 @@ export function PushNotificationsList() {
         deliveryType: deliveryFilter,
         audienceType: audienceFilter,
         createdBy: senderFilter,
-        from: fromDate,
-        to: toDate,
+        // The admin's local day, as exact instants (the server runs in UTC)
+        from: fromDate ? new Date(`${fromDate}T00:00:00`).toISOString() : '',
+        to: toDate ? new Date(`${toDate}T23:59:59.999`).toISOString() : '',
       });
       setCampaigns(rows);
       setTotal(pagination.total);
@@ -136,7 +150,9 @@ export function PushNotificationsList() {
     if (!target) return;
     try {
       await deletePushCampaign(target.id);
-      toast.success(target.status === 'draft' ? 'Draft deleted' : 'Removed from history');
+      toast.success(
+        target.status === 'draft' ? 'Draft deleted' : target.status === 'scheduled' ? 'Scheduled notification cancelled' : 'Removed from history'
+      );
       // Step back a page if this emptied the current one
       if (campaigns.length === 1 && page > 1) setPage((p) => p - 1);
       else void loadCampaigns();
@@ -169,10 +185,10 @@ export function PushNotificationsList() {
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
         {[
-          { label: 'Total Sent', value: stats?.totalSent, icon: Send, color: '#C12D32' },
-          { label: 'Drafts', value: stats?.drafts, icon: FileText, color: '#F59E0B' },
-          { label: 'Total Recipients', value: stats?.totalRecipients, icon: Users, color: '#3B82F6' },
-          { label: 'Read Rate', value: stats ? `${stats.readRate}%` : undefined, icon: Eye, color: '#10B981', hint: stats ? `${stats.totalRead.toLocaleString()} read` : '' },
+          { label: 'Total Sent', value: stats?.totalSent, icon: Send, color: '#C12D32', hint: '' },
+          { label: 'Scheduled', value: stats?.scheduled, icon: Clock, color: '#3B82F6', hint: '' },
+          { label: 'Drafts', value: stats?.drafts, icon: FileText, color: '#F59E0B', hint: '' },
+          { label: 'Total Recipients', value: stats?.totalRecipients, icon: Users, color: '#3B82F6', hint: '' },
         ].map(({ label, value, icon: Icon, color, hint }) => (
           <div key={label} className="p-6 rounded-2xl shadow-sm bg-white">
             <div className="flex items-center justify-between mb-2">
@@ -205,9 +221,10 @@ export function PushNotificationsList() {
         <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
           <div>
             <label className="block text-sm mb-2" style={{ color: '#666' }}>Status</label>
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as 'all' | 'sent' | 'draft')} className={selectClass}>
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as StatusFilter)} className={selectClass}>
               <option value="all">All Status</option>
               <option value="sent">Sent</option>
+              <option value="scheduled">Scheduled</option>
               <option value="draft">Draft</option>
             </select>
           </div>
@@ -226,9 +243,12 @@ export function PushNotificationsList() {
             <label className="block text-sm mb-2" style={{ color: '#666' }}>Audience</label>
             <select value={audienceFilter} onChange={(e) => setAudienceFilter(e.target.value)} className={selectClass}>
               <option value="">All Audiences</option>
-              {Object.entries(AUDIENCE_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>{label}</option>
-              ))}
+              {/* "All devices" reaches the same people as "All users", so they share one option */}
+              {Object.entries(AUDIENCE_LABELS)
+                .filter(([value]) => value !== 'all_devices')
+                .map(([value, label]) => (
+                  <option key={value} value={value}>{value === 'all' ? 'All users / all devices' : label}</option>
+                ))}
             </select>
           </div>
 
@@ -289,7 +309,10 @@ export function PushNotificationsList() {
         <div className="grid grid-cols-1 gap-4">
           {campaigns.map((c) => {
             const isDraft = c.status === 'draft';
-            const when = isDraft ? c.updatedAt : c.sentAt || c.createdAt;
+            const isPending = c.status === 'scheduled' || c.status === 'sending';
+            const isSent = c.status === 'sent';
+            const badge = STATUS_BADGES[c.status] ?? STATUS_BADGES.sent;
+            const when = isDraft ? c.updatedAt : isPending ? c.scheduledAt || c.updatedAt : c.sentAt || c.createdAt;
             const readRate = c.recipientCount > 0 ? Math.round((c.readCount / c.recipientCount) * 100) : null;
             return (
               <div key={c.id} className="p-6 rounded-2xl shadow-sm bg-white hover:shadow-md transition-all">
@@ -310,9 +333,9 @@ export function PushNotificationsList() {
                       </div>
                       <span
                         className="px-3 py-1 rounded-full text-xs text-white shrink-0"
-                        style={{ backgroundColor: isDraft ? '#F59E0B' : '#10B981' }}
+                        style={{ backgroundColor: badge.color }}
                       >
-                        {isDraft ? 'Draft' : 'Sent'}
+                        {badge.label}
                       </span>
                     </div>
 
@@ -330,21 +353,32 @@ export function PushNotificationsList() {
                       </span>
                       <span className="text-sm" style={{ color: '#666' }}>|</span>
                       <span className="text-sm inline-flex items-center gap-1" style={{ color: '#666' }}>
-                        <Calendar className="w-4 h-4" style={{ color: '#999' }} />
-                        {isDraft ? 'Saved ' : ''}
-                        {new Date(when).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                        {isPending ? (
+                          <Clock className="w-4 h-4" style={{ color: '#3B82F6' }} />
+                        ) : (
+                          <Calendar className="w-4 h-4" style={{ color: '#999' }} />
+                        )}
+                        {isDraft ? 'Saved ' : isPending ? 'Sends ' : ''}
+                        {formatWhen(when)}
                       </span>
                       {c.createdBy?.fullName ? (
                         <>
                           <span className="text-sm" style={{ color: '#666' }}>|</span>
                           <span className="text-sm" style={{ color: '#666' }}>
-                            {isDraft ? 'By' : 'Sent by'} {c.createdBy.fullName}
+                            {isSent ? 'Sent by' : 'By'} {c.createdBy.fullName}
                           </span>
                         </>
                       ) : null}
                     </div>
 
-                    {!isDraft ? (
+                    {isDraft && c.lastError ? (
+                      <div className="flex items-start gap-2 mt-3 px-3 py-2 rounded-lg text-sm" style={{ backgroundColor: '#FEF2F2', color: '#B91C1C' }}>
+                        <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+                        <span>{c.lastError}</span>
+                      </div>
+                    ) : null}
+
+                    {isSent ? (
                       <div className="flex flex-wrap items-center gap-6 mt-3">
                         {c.deliveryType !== 'email' ? (
                           <>
@@ -372,7 +406,7 @@ export function PushNotificationsList() {
                   </div>
 
                   <div className="flex flex-col gap-2 shrink-0">
-                    {isDraft ? (
+                    {c.status === 'sending' ? null : !isSent ? (
                       <button
                         onClick={() => navigate(`/push/create?draft=${c.id}`)}
                         className="flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-200 text-sm hover:bg-gray-50"
@@ -381,6 +415,14 @@ export function PushNotificationsList() {
                         <Pencil className="w-4 h-4" /> Edit
                       </button>
                     ) : (
+                      <>
+                      <button
+                        onClick={() => navigate(`/push/create?edit=${c.id}`)}
+                        className="flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-200 text-sm hover:bg-gray-50"
+                        style={{ color: '#333' }}
+                      >
+                        <Pencil className="w-4 h-4" /> Edit
+                      </button>
                       <button
                         onClick={() => navigate(`/push/create?copy=${c.id}`)}
                         className="flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-200 text-sm hover:bg-gray-50"
@@ -388,14 +430,17 @@ export function PushNotificationsList() {
                       >
                         <Copy className="w-4 h-4" /> Use again
                       </button>
+                      </>
                     )}
-                    <button
-                      onClick={() => setDeleteTarget(c)}
-                      className="flex items-center gap-2 px-3 py-2 rounded-lg border border-red-100 text-sm hover:bg-red-50"
-                      style={{ color: '#C12D32' }}
-                    >
-                      <Trash2 className="w-4 h-4" /> {isDraft ? 'Delete' : 'Remove'}
-                    </button>
+                    {c.status === 'sending' ? null : (
+                      <button
+                        onClick={() => setDeleteTarget(c)}
+                        className="flex items-center gap-2 px-3 py-2 rounded-lg border border-red-100 text-sm hover:bg-red-50"
+                        style={{ color: '#C12D32' }}
+                      >
+                        <Trash2 className="w-4 h-4" /> {isDraft ? 'Delete' : isPending ? 'Cancel' : 'Remove'}
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -433,14 +478,22 @@ export function PushNotificationsList() {
         open={deleteTarget !== null}
         onClose={() => setDeleteTarget(null)}
         onConfirm={() => void confirmDelete()}
-        title={deleteTarget?.status === 'draft' ? 'Delete draft?' : 'Remove from history?'}
+        title={
+          deleteTarget?.status === 'draft'
+            ? 'Delete draft?'
+            : deleteTarget?.status === 'scheduled'
+              ? 'Cancel scheduled notification?'
+              : 'Remove from history?'
+        }
         message={
           deleteTarget?.status === 'draft'
             ? 'This draft will be permanently deleted.'
-            : 'This only removes the record from history. Users who already received the notification keep it.'
+            : deleteTarget?.status === 'scheduled'
+              ? 'It will not be sent and will be permanently deleted. To keep it, open it and save it as a draft instead.'
+              : 'This only removes the record from history. Users who already received the notification keep it.'
         }
-        confirmLabel={deleteTarget?.status === 'draft' ? 'Delete' : 'Remove'}
-        cancelLabel="Cancel"
+        confirmLabel={deleteTarget?.status === 'draft' ? 'Delete' : deleteTarget?.status === 'scheduled' ? 'Cancel notification' : 'Remove'}
+        cancelLabel={deleteTarget?.status === 'scheduled' ? 'Keep it' : 'Cancel'}
         icon={Trash2}
       />
     </div>

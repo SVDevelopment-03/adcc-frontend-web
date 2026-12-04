@@ -4,7 +4,7 @@ export type DeliveryType = 'app' | 'email' | 'both';
 
 export interface PushCampaign {
   id: string;
-  status: 'draft' | 'sent';
+  status: 'draft' | 'scheduled' | 'sending' | 'sent';
   title: string;
   body: string;
   image: string | null;
@@ -18,6 +18,10 @@ export interface PushCampaign {
   communityId: string | null;
   scheduleDate: string | null;
   scheduleTime: string | null;
+  /** When a scheduled notification goes out (ISO). */
+  scheduledAt: string | null;
+  /** Why the last scheduled send failed or was skipped (the campaign is back in drafts). */
+  lastError: string | null;
   recipientCount: number;
   pushSuccessCount: number;
   pushFailureCount: number;
@@ -55,6 +59,7 @@ export interface PushCampaignFilters {
 export interface PushCampaignStats {
   totalSent: number;
   drafts: number;
+  scheduled: number;
   totalRecipients: number;
   totalEmails: number;
   totalRead: number;
@@ -63,7 +68,7 @@ export interface PushCampaignStats {
 }
 
 export async function listPushCampaigns(
-  status: 'sent' | 'draft' | 'all',
+  status: 'sent' | 'draft' | 'scheduled' | 'all',
   page = 1,
   limit = 20,
   filters: PushCampaignFilters = {}
@@ -113,6 +118,39 @@ export async function createPushDraft(d: PushDraftInput): Promise<{ id: string }
 
 export async function updatePushDraft(id: string, d: PushDraftInput): Promise<{ id: string }> {
   const response = await api.put(`/v1/push-notifications/drafts/${id}`, toDraftForm(d));
+  return response.data?.data;
+}
+
+/**
+ * Schedules a notification for `scheduledAt` (ISO). Pass draftId to schedule (or reschedule)
+ * a saved draft / scheduled notification instead of creating a new one.
+ */
+export async function schedulePushCampaign(
+  d: PushDraftInput,
+  scheduledAt: string,
+  draftId?: string | null
+): Promise<{ id: string; scheduledAt: string }> {
+  const form = toDraftForm(d);
+  form.append('scheduledAt', scheduledAt);
+  if (draftId) form.append('draftId', draftId);
+  const response = await api.post('/v1/push-notifications/scheduled', form);
+  return response.data?.data;
+}
+
+/**
+ * Edits a sent notification's content. Updates history and every recipient's in-app inbox;
+ * pushes/emails already delivered can't be changed.
+ */
+export async function updateSentPushCampaign(
+  id: string,
+  d: { title: string; body: string; image?: string; actions?: Array<{ title: string; action: string }> }
+): Promise<{ id: string; inboxUpdated: number }> {
+  const form = new FormData();
+  form.append('title', d.title);
+  form.append('body', d.body);
+  form.append('image', d.image ?? '');
+  form.append('actions', d.actions && d.actions.length > 0 ? JSON.stringify(d.actions) : '');
+  const response = await api.put(`/v1/push-notifications/campaigns/${id}`, form);
   return response.data?.data;
 }
 
