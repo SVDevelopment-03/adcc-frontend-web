@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ChevronRight, FileText, FilePlus2, Home, PanelsTopLeft, Shuffle } from 'lucide-react';
 import { CONTENT_PAGES } from '../../services/contentPages';
@@ -7,6 +7,13 @@ import { listCustomPages, type CustomPageSummary } from '../../services/siteRout
 import { useSiteRouting } from '../../contexts/SiteRoutingContext';
 
 const iconStyle = { color: '#C12D32' };
+
+const PAGE_TABS = ['all', 'published', 'draft', 'trash'] as const;
+type PageTab = (typeof PAGE_TABS)[number];
+
+/** "All" is every page that isn't in Trash, like WordPress. */
+const inTab = (page: CustomPageSummary, tab: PageTab) =>
+  tab === 'all' ? page.status !== 'trash' : page.status === tab;
 
 function PageCard({
   icon,
@@ -61,6 +68,24 @@ export function PagesList() {
   const navigate = useNavigate();
   const { routing } = useSiteRouting();
   const [customPages, setCustomPages] = useState<CustomPageSummary[] | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get('tab');
+  const tab: PageTab = PAGE_TABS.includes(tabParam as PageTab) ? (tabParam as PageTab) : 'all';
+  const setTab = (next: PageTab) =>
+    setSearchParams(next === 'all' ? {} : { tab: next }, { replace: true });
+  const tabLabels: Record<PageTab, string> = {
+    all: t('pages.custom.tabs.all'),
+    published: t('pages.custom.tabs.published'),
+    draft: t('pages.custom.tabs.draft'),
+    trash: t('pages.custom.tabs.trash'),
+  };
+  const statusLabel = (page: CustomPageSummary) =>
+    page.status === 'published'
+      ? t('pages.custom.published')
+      : page.status === 'trash'
+        ? t('pages.custom.inTrash')
+        : t('pages.custom.draft');
+  const visiblePages = customPages?.filter((page) => inTab(page, tab)) ?? null;
 
   useEffect(() => {
     listCustomPages()
@@ -98,20 +123,49 @@ export function PagesList() {
             {t('pages.custom.newPage')}
           </button>
         </div>
-        {!customPages ? (
+        {customPages && customPages.length > 0 && (
+          <div className="flex flex-wrap gap-2" role="tablist">
+            {PAGE_TABS.map((key) => {
+              const active = key === tab;
+              const count = customPages.filter((page) => inTab(page, key)).length;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setTab(key)}
+                  className="px-4 py-2 rounded-lg text-sm border transition-colors"
+                  style={{
+                    borderColor: active ? '#C12D32' : '#E5E7EB',
+                    backgroundColor: active ? '#FDF2F2' : '#fff',
+                    color: active ? '#C12D32' : '#333',
+                  }}
+                >
+                  {tabLabels[key]} ({count})
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {!customPages || !visiblePages ? (
           <div className="h-20 animate-pulse rounded-2xl bg-white" />
         ) : customPages.length === 0 ? (
           <p className="rounded-2xl bg-white p-6 text-sm shadow-sm" style={{ color: '#999' }}>
             {t('pages.custom.noPages')}
           </p>
+        ) : visiblePages.length === 0 ? (
+          <p className="rounded-2xl bg-white p-6 text-sm shadow-sm" style={{ color: '#999' }}>
+            {tab === 'trash' ? t('pages.custom.trashEmpty') : t('pages.custom.noPagesInTab')}
+          </p>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {customPages.map((page) => (
+            {visiblePages.map((page) => (
               <PageCard
                 key={page._id}
                 icon={<FileText className="w-6 h-6" style={iconStyle} />}
                 title={page.titleEn}
-                description={page.status === 'published' ? t('pages.custom.published') : t('pages.custom.draft')}
+                description={statusLabel(page)}
                 meta={<UrlMeta path={page.slug} />}
                 onClick={() => navigate(`/pages/custom/${page._id}`)}
               />

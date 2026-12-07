@@ -146,13 +146,21 @@ export interface CustomPageInput {
   blocks: CustomPageBlock[];
 }
 
-export interface CustomPage extends CustomPageInput {
+export type CustomPageStatus = CustomPageInput['status'] | 'trash';
+
+export interface CustomPage extends Omit<CustomPageInput, 'status'> {
   _id: string;
+  /** 'trash' pages are hidden from the site and can be restored or deleted permanently. */
+  status: CustomPageStatus;
+  trashedAt?: string | null;
   updatedAt: string;
   createdAt: string;
 }
 
-export type CustomPageSummary = Pick<CustomPage, '_id' | 'slug' | 'titleEn' | 'titleAr' | 'status' | 'updatedAt'>;
+export type CustomPageSummary = Pick<
+  CustomPage,
+  '_id' | 'slug' | 'titleEn' | 'titleAr' | 'status' | 'trashedAt' | 'updatedAt'
+>;
 
 export const getPublishedCustomPage = async (slug: string): Promise<CustomPage> =>
   data(await api.get('/v1/site/pages/by-slug', { params: { slug } }));
@@ -169,6 +177,15 @@ export const updateCustomPage = async (
   input: CustomPageInput,
 ): Promise<{ page: CustomPage; redirectAdded: boolean }> => data(await api.put(`/v1/site/pages/${id}`, input));
 
+/** Move a page to Trash (hidden from the site, restorable). */
+export const trashCustomPage = async (id: string): Promise<CustomPage> =>
+  data(await api.post(`/v1/site/pages/${id}/trash`));
+
+/** Bring a page back from Trash; it comes back as a draft. */
+export const restoreCustomPage = async (id: string): Promise<CustomPage> =>
+  data(await api.post(`/v1/site/pages/${id}/restore`));
+
+/** Permanently delete a page. The server only allows this for pages in Trash. */
 export const deleteCustomPage = async (id: string) => {
   await api.delete(`/v1/site/pages/${id}`);
 };

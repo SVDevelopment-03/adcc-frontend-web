@@ -11,6 +11,7 @@ import {
   EyeOff,
   ExternalLink,
   Plus,
+  RotateCcw,
   Save,
   Trash2,
 } from 'lucide-react';
@@ -18,8 +19,11 @@ import {
   createCustomPage,
   deleteCustomPage,
   getCustomPage,
+  restoreCustomPage,
+  trashCustomPage,
   updateCustomPage,
   type CustomPageInput,
+  type CustomPageStatus,
 } from '../../services/siteRouting';
 import {
   CUSTOM_PAGE_BLOCKS,
@@ -78,7 +82,7 @@ export function CustomPageEditor() {
 
   const [page, setPage] = useState<CustomPageInput>(EMPTY_PAGE);
   const [savedSlug, setSavedSlug] = useState('');
-  const [savedStatus, setSavedStatus] = useState<'draft' | 'published'>('draft');
+  const [savedStatus, setSavedStatus] = useState<CustomPageStatus>('draft');
   const [slugTouched, setSlugTouched] = useState(!isNew);
   // Pending image uploads per block, keyed by content path within the block.
   const [files, setFiles] = useState<Record<string, Record<string, File>>>({});
@@ -100,7 +104,19 @@ export function CustomPageEditor() {
         if (cancelled) return;
         const { slug, titleEn, titleAr, status, seoTitleEn, seoTitleAr, seoDescriptionEn, seoDescriptionAr, blocks } =
           loaded;
-        setPage({ slug, titleEn, titleAr, status, seoTitleEn, seoTitleAr, seoDescriptionEn, seoDescriptionAr, blocks });
+        // A trashed page is shown read-only; its form status falls back to Draft (what Restore gives it).
+        const formStatus = status === 'trash' ? 'draft' : status;
+        setPage({
+          slug,
+          titleEn,
+          titleAr,
+          status: formStatus,
+          seoTitleEn,
+          seoTitleAr,
+          seoDescriptionEn,
+          seoDescriptionAr,
+          blocks,
+        });
         setSavedSlug(slug);
         setSavedStatus(status);
       })
@@ -192,13 +208,39 @@ export function CustomPageEditor() {
     }
   };
 
-  const handleDelete = async () => {
-    if (!window.confirm(t('pages.custom.confirmDelete', { title: page.titleEn }))) return;
+  const inTrash = !isNew && savedStatus === 'trash';
+
+  const handleTrash = async () => {
+    if (!window.confirm(t('pages.custom.confirmTrash', { title: page.titleEn }))) return;
+    try {
+      await trashCustomPage(id);
+      invalidateCache(`site:page:${savedSlug}`);
+      await refreshRouting();
+      toast.success(t('pages.custom.trashed'));
+      navigate('/pages?tab=trash');
+    } catch (error) {
+      toast.error(getPagesErrorMessage(error, t('pages.custom.trashError')));
+    }
+  };
+
+  const handleRestore = async () => {
+    try {
+      await restoreCustomPage(id);
+      setSavedStatus('draft');
+      update({ status: 'draft' });
+      await refreshRouting();
+      toast.success(t('pages.custom.restored'));
+    } catch (error) {
+      toast.error(getPagesErrorMessage(error, t('pages.custom.restoreError')));
+    }
+  };
+
+  const handleDeletePermanently = async () => {
+    if (!window.confirm(t('pages.custom.confirmDeletePermanently', { title: page.titleEn }))) return;
     try {
       await deleteCustomPage(id);
-      await refreshRouting();
       toast.success(t('pages.custom.deleted'));
-      navigate('/pages');
+      navigate('/pages?tab=trash');
     } catch (error) {
       toast.error(getPagesErrorMessage(error, t('pages.custom.deleteError')));
     }
@@ -246,20 +288,51 @@ export function CustomPageEditor() {
                 {t('pages.content.viewPage')}
               </a>
             )}
-            {!isNew && (
+            {inTrash && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleRestore}
+                  className="flex items-center gap-2 px-4 py-2 rounded-lg border text-sm"
+                  style={{ borderColor: '#E5DDD4', color: '#333' }}
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  {t('pages.custom.restore')}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDeletePermanently}
+                  className="flex items-center gap-2 px-4 py-2 rounded-lg text-white text-sm"
+                  style={{ backgroundColor: '#C12D32' }}
+                >
+                  <Trash2 className="w-4 h-4" />
+                  {t('pages.custom.deletePermanently')}
+                </button>
+              </>
+            )}
+            {!isNew && !inTrash && (
               <button
                 type="button"
-                onClick={handleDelete}
+                onClick={handleTrash}
                 className="flex items-center gap-2 px-4 py-2 rounded-lg border text-sm"
                 style={{ borderColor: '#E5DDD4', color: '#C12D32' }}
               >
                 <Trash2 className="w-4 h-4" />
-                {t('pages.custom.delete')}
+                {t('pages.custom.moveToTrash')}
               </button>
             )}
           </div>
         </div>
       </div>
+
+      {inTrash && (
+        <div
+          className="rounded-2xl border p-4 text-sm"
+          style={{ borderColor: '#F5C2C4', backgroundColor: '#FDF2F2', color: '#8A1F23' }}
+        >
+          {t('pages.custom.inTrashNotice')}
+        </div>
+      )}
 
       {/* Page settings */}
       <div className="rounded-2xl shadow-sm bg-white p-6 space-y-5">
@@ -566,7 +639,7 @@ export function CustomPageEditor() {
         <button
           type="button"
           onClick={handleSave}
-          disabled={saving}
+          disabled={saving || inTrash}
           className="flex items-center gap-2 px-6 py-2 rounded-lg text-white text-sm disabled:opacity-50"
           style={{ backgroundColor: '#C12D32' }}
         >
