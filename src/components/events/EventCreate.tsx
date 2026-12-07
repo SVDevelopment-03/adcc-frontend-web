@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { getAllTracksEn } from '../../services/trackService';
 import { gccCountries, getCitiesByCountry, normalizeCountryValue, type GCCCountry } from '../../data/gccLocations';
 import { createEvent } from '../../services/eventsApi';
+import { getPagesErrorMessage } from '../../services/pagesApi';
 import { EventTypeSelector } from './EventTypeSelector';
 import { getAllCommunities, deleteCommunity as deleteCommunityApi, CommunityApiResponse } from '../../services/communitiesApi';
 import { ImagePickerModal } from '../media/ImagePickerModal';
@@ -572,7 +573,10 @@ const removeBadgeImage = () => {
       );
       navigate('/events');
     } catch (error) {
-      toast.error(t('events.create.toasts.createError'));
+      // Show the server's reason (e.g. a validation message) instead of only a generic toast.
+      const fallback = t('events.create.toasts.createError');
+      const reason = getPagesErrorMessage(error, fallback);
+      toast.error(reason === fallback ? fallback : `${fallback}: ${reason}`);
     } finally {
       setIsSubmitting(false);
     }
