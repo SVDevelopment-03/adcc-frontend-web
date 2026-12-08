@@ -187,8 +187,13 @@ export default function InternalEventRegistration({
       setErrors({});
       setSubmitted(true);
     } catch (error: any) {
-      // One registration per mobile number per event
-      toast.error(error?.response?.status === 409 ? tf("alreadyRegistered") : tf("errorMessage"));
+      // One registration per mobile number per event. Only the backend's own
+      // "already registered" check means that; any other 409 (e.g. a DB
+      // duplicate-key error) is a server fault, not a repeat registration.
+      const alreadyRegistered =
+        error?.response?.status === 409 &&
+        /already registered/i.test(String(error?.response?.data?.message ?? ""));
+      toast.error(alreadyRegistered ? tf("alreadyRegistered") : tf("errorMessage"));
     } finally {
       setSubmitting(false);
     }
