@@ -75,6 +75,8 @@ export interface EventApiResponse {
   /** Internal events collect leads through the public registration form. */
   isInternal?: boolean;
   raceTracks?: EventRaceTrack[];
+  /** Auto-create next week's copy once this occurrence's ride is over. */
+  repeatWeekly?: boolean;
 }
 
 export interface GetEventsParams {
@@ -384,6 +386,7 @@ export const updateEvent = async (
     append('allowCancellation', d.allowCancellation);
     append('isPurposeBased', d.isPurposeBased);
     append('isInternal', d.isInternal);
+    append('repeatWeekly', d.repeatWeekly);
     // Single JSON string so the backend gets an array (see schedule above)
     if (Array.isArray(d.raceTracks)) {
       formData.append('raceTracks', JSON.stringify(d.raceTracks));

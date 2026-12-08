@@ -219,6 +219,7 @@ export function EventEdit({ role }: EventEditProps) {
     rewardBadge: string;
     status: 'Draft' | 'Open' | 'Full' | 'Closed' | 'Disabled' | 'Cancelled' | 'Completed' | 'Archived';
     isFeatured: boolean;
+    repeatWeekly: boolean;
     allowCancellation: boolean;
     isPurposeBased: boolean;
     galleryImages: string[];
@@ -261,6 +262,7 @@ export function EventEdit({ role }: EventEditProps) {
     status: 'Draft',
     galleryImages: [],
     isFeatured: false,
+    repeatWeekly: false,
     allowCancellation: false,
     isPurposeBased: false,
     address: '',
@@ -345,6 +347,7 @@ export function EventEdit({ role }: EventEditProps) {
         rewardBadge: ev.rewards?.badgeName ?? '',
         status,
         isFeatured: ev.isFeatured ?? false,
+        repeatWeekly: ev.repeatWeekly ?? false,
         allowCancellation: ev.allowCancellation ?? false,
         isPurposeBased: ev.isPurposeBased ?? false,
         galleryImages: ev.galleryImages ?? [],
@@ -659,6 +662,7 @@ export function EventEdit({ role }: EventEditProps) {
         },
         status: formData.status,
         isFeatured: formData.isFeatured,
+        repeatWeekly: formData.repeatWeekly,
         allowCancellation: formData.allowCancellation,
         isPurposeBased: formData.isPurposeBased,
         isInternal,
@@ -1723,6 +1727,25 @@ export function EventEdit({ role }: EventEditProps) {
                     style={{ accentColor: '#C12D32' }}
                   />
                   <span className="text-sm" style={{ color: '#666' }}>{t('events.create.featuredEvent')}</span>
+                </label>
+
+                <label className="flex items-start gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={formData.repeatWeekly}
+                    onChange={(e) => setFormData({ ...formData, repeatWeekly: e.target.checked })}
+                    className="w-4 h-4 mt-0.5"
+                    style={{ accentColor: '#C12D32' }}
+                  />
+                  <span className="text-sm" style={{ color: '#666' }}>
+                    {t('events.edit.repeatWeekly', 'Repeat every week automatically')}
+                    <span className="block text-xs" style={{ color: '#999' }}>
+                      {t(
+                        'events.edit.repeatWeeklyHint',
+                        "After this ride ends, a copy is created for the same day next week (e.g. she-rides-17). Untick on the latest event to stop."
+                      )}
+                    </span>
+                  </span>
                 </label>
 
                 <label className="flex items-center gap-2 cursor-pointer">
