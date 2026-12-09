@@ -480,7 +480,10 @@ const removeBadgeImage = () => {
     if (formData.youtubeLink.trim() && !isValidUrl(formData.youtubeLink.trim())) {
       errors.youtubeLink = t('events.create.invalidUrl');
     }
-    if (formData.registrationLink.trim() && !isValidUrl(formData.registrationLink.trim())) {
+    if (!isInternal && !formData.registrationLink.trim()) {
+      // External events register on their own site, so the link is required
+      errors.registrationLink = t('events.create.registrationLinkRequired');
+    } else if (formData.registrationLink.trim() && !isValidUrl(formData.registrationLink.trim())) {
       errors.registrationLink = t('events.create.invalidUrl');
     }
     if (formData.locationLink.trim() && !isValidUrl(formData.locationLink.trim())) {
@@ -745,7 +748,10 @@ const removeBadgeImage = () => {
               </div>
 
               <div>
-                <label className="block text-sm mb-2" style={{ color: '#666' }}>{t('events.create.registrationLink')}</label>
+                <label className="block text-sm mb-2" style={{ color: '#666' }}>
+                  {t('events.create.registrationLink')}
+                  {!isInternal && ' *'}
+                </label>
                 <input
                   type="url"
                   value={formData.registrationLink}

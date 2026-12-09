@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { PublicPageHero, useWordList } from "../public/publicPageHelpers";
@@ -104,6 +104,13 @@ export default function InternalEventRegistration({
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const successRef = useRef<HTMLDivElement>(null);
+
+  // The success box is much shorter than the form it replaces, so the page would
+  // stay scrolled near the footer: bring the "Thank you" message into view.
+  useEffect(() => {
+    if (submitted) successRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [submitted]);
 
   // Field labels/messages are shared with the Laffah Ride form
   const tf = (key: string) => t(`public.laffahRide.form.${key}`);
@@ -268,7 +275,10 @@ export default function InternalEventRegistration({
             </h3>
           </div>
         ) : submitted ? (
-          <div className="mt-10 rounded-[15px] border border-black/20 p-8 text-center max-md:mt-6">
+          <div
+            ref={successRef}
+            className="mt-10 scroll-mt-32 rounded-[15px] border border-black/20 p-8 text-center max-md:mt-6"
+          >
             <h3 className="text-[28px] uppercase">{tf("successTitle")}</h3>
             <p className="mt-3 text-[16px] text-black/70">{tf("successMessage")}</p>
           </div>
