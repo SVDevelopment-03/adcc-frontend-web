@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { scrollToAppListing } from "../../utils/appStoreLink";
-import { isEventClosed } from "../../utils/eventStatus";
+import { getSpotsLeft, isEventClosed, isEventFull } from "../../utils/eventStatus";
 import { FacilitiesStrip } from "../public/FacilitiesStrip";
 import { useTranslation } from "react-i18next";
 import i18n from "../../i18n";
@@ -515,7 +515,11 @@ function AboutSection({ event }: { event: GrandPrixEvent }) {
       </p>
       {/* No joining once the event is over. Internal events register on the
           website form; external ones on their own link or in the app. */}
-      {isEventClosed(event) ? null : event.isInternal ? (
+      {isEventClosed(event) ? null : isEventFull(event) ? (
+        <p className={`${JOIN_EVENT_BUTTON_CLASS} text-[18px] font-semibold uppercase text-black/60`}>
+          {t("public.events.detail.register.eventFull", "Event full")}
+        </p>
+      ) : event.isInternal ? (
         <AnimatedButton
           to={`/events/${encodeURIComponent(event.slug || event._id || event.id || "")}/register`}
           className={JOIN_EVENT_BUTTON_CLASS}
@@ -574,16 +578,17 @@ function RegisterCard({
   inRow?: boolean;
 }) {
   const { t } = useTranslation();
-  const total = event.maxParticipants ?? 0;
-  const joined = getParticipants(event);
   const closed = isEventClosed(event);
+  const full = !closed && isEventFull(event);
+  // Places left count every registration (app + website), not just form sign-ups
+  const spotsLeft = getSpotsLeft(event);
   const spotsText = closed
     ? t("public.events.detail.register.registrationClosed", "Registration closed")
-    : total > 0
-      ? t("public.events.detail.register.spotsAvailable", {
-          count: Math.max(total - joined, 0),
-        })
-      : t("public.events.detail.register.openRegistration");
+    : full
+      ? t("public.events.detail.register.eventFull", "Event full")
+      : spotsLeft !== null
+        ? t("public.events.detail.register.spotsAvailable", { count: spotsLeft })
+        : t("public.events.detail.register.openRegistration");
   // Organiser picked in the admin (already in the page language); the club itself when none is set.
   const organizerName =
     event.organizedByName?.trim() ||
@@ -600,7 +605,9 @@ function RegisterCard({
         <span className="h-[7px] w-[7px] rounded-full bg-white" />
         {closed
           ? t("common.eventClosed", "Event Closed")
-          : t("public.events.detail.register.registerNow")}
+          : full
+            ? t("public.events.detail.register.eventFull", "Event full")
+            : t("public.events.detail.register.registerNow")}
       </p>
 
       <h3 className="grand-prix-bebas absolute left-4 top-[44px] text-[28px] uppercase leading-tight lg:left-6 lg:top-[56px] lg:text-[36px]">

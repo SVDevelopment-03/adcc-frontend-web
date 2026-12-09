@@ -221,6 +221,8 @@
         "paid": "Paid",
         "loading": "Loading",
         "spotsAvailable": "{{count}} spots available",
+        "eventFull": "Event full",
+        "eventFullMessage": "Sorry, this event is full",
         "openRegistration": "Open registration",
         "registrationClosed": "Registration closed",
         "organizedBy": "Organized by",

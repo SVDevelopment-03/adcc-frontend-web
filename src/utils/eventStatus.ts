@@ -12,6 +12,24 @@ const eventTime = (event: EventLike): number => {
   return new Date(event.eventDate).getTime();
 };
 
+/**
+ * Every place is taken: the event is marked Full, or it has a Max Participants
+ * limit and the registrations (app + website, `currentParticipants`) reached it.
+ */
+export const isEventFull = (event: {
+  status?: string | null;
+  maxParticipants?: number | null;
+  currentParticipants?: number | null;
+}): boolean =>
+  event.status === 'Full' ||
+  (!!event.maxParticipants && event.maxParticipants > 0 && (event.currentParticipants ?? 0) >= event.maxParticipants);
+
+/** Places left, or null when the event has no limit. */
+export const getSpotsLeft = (event: { maxParticipants?: number | null; currentParticipants?: number | null }): number | null =>
+  event.maxParticipants && event.maxParticipants > 0
+    ? Math.max(event.maxParticipants - (event.currentParticipants ?? 0), 0)
+    : null;
+
 /** The admin cancelled the event (Events → Cancel Event). */
 export const isEventCancelled = (event: EventLike): boolean => event.status === 'Cancelled';
 

@@ -5,7 +5,7 @@ import { PublicPageHero, useWordList } from "../public/publicPageHelpers";
 import { normalizePhoneForCountry } from "../../utils/phone";
 import { COUNTRY_CODES, DEFAULT_COUNTRY_CODE } from "../../constants/countryCodes";
 import { NATIONALITY_COUNTRIES } from "../../constants/nationalities";
-import { isEventClosed } from "../../utils/eventStatus";
+import { isEventClosed, isEventFull } from "../../utils/eventStatus";
 import {
   EVENT_LEAD_CITIES,
   submitEventLead,
@@ -99,6 +99,9 @@ export default function InternalEventRegistration({
   const heroBreadcrumb = [homeLabel, "/", event.title];
   const eventId = event._id || event.id || event.slug || "";
   const closed = isEventClosed(event);
+  // Full when the page loaded, or the backend refused a submission because the last place went
+  const [fullOnSubmit, setFullOnSubmit] = useState(false);
+  const full = !closed && (fullOnSubmit || isEventFull(event));
 
   const [values, setValues] = useState<FormValues>(INITIAL);
   const [errors, setErrors] = useState<FormErrors>({});
@@ -197,10 +200,17 @@ export default function InternalEventRegistration({
       // One registration per mobile number per event. Only the backend's own
       // "already registered" check means that; any other 409 (e.g. a DB
       // duplicate-key error) is a server fault, not a repeat registration.
-      const alreadyRegistered =
-        error?.response?.status === 409 &&
-        /already registered/i.test(String(error?.response?.data?.message ?? ""));
-      toast.error(alreadyRegistered ? tf("alreadyRegistered") : tf("errorMessage"));
+      const message = String(error?.response?.data?.message ?? "");
+      const alreadyRegistered = error?.response?.status === 409 && /already registered/i.test(message);
+      const eventFull = error?.response?.status === 400 && /event is full/i.test(message);
+      if (eventFull) setFullOnSubmit(true);
+      toast.error(
+        eventFull
+          ? t("public.events.detail.register.eventFullMessage", "Sorry, this event is full")
+          : alreadyRegistered
+            ? tf("alreadyRegistered")
+            : tf("errorMessage"),
+      );
     } finally {
       setSubmitting(false);
     }
@@ -273,6 +283,15 @@ export default function InternalEventRegistration({
             <h3 className="text-[28px] uppercase">
               {t("public.events.detail.register.registrationClosed", "Registration closed")}
             </h3>
+          </div>
+        ) : full && !submitted ? (
+          <div className="mt-10 rounded-[15px] border border-black/20 p-8 text-center max-md:mt-6">
+            <h3 className="text-[28px] uppercase">
+              {t("public.events.detail.register.eventFull", "Event full")}
+            </h3>
+            <p className="mt-3 text-[16px] text-black/70">
+              {t("public.events.detail.register.eventFullMessage", "Sorry, this event is full")}
+            </p>
           </div>
         ) : submitted ? (
           <div

@@ -218,6 +218,8 @@
         "paid": "مدفوع",
         "loading": "جارٍ التحميل",
         "spotsAvailable": "{{count}} مقعد متاح",
+        "eventFull": "مكتمل العدد",
+        "eventFullMessage": "عذراً، هذا الحدث مكتمل العدد",
         "openRegistration": "التسجيل مفتوح",
         "registrationClosed": "التسجيل مغلق",
         "organizedBy": "تنظيم",
