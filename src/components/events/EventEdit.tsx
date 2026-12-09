@@ -1742,7 +1742,7 @@ export function EventEdit({ role }: EventEditProps) {
                     <span className="block text-xs" style={{ color: '#999' }}>
                       {t(
                         'events.edit.repeatWeeklyHint',
-                        "After this ride ends, a copy is created for the same day next week (e.g. she-rides-17). Untick on the latest event to stop."
+                        "This event closes at 11:59 PM on its day; at midnight a copy is created for the same day next week (e.g. she-rides-17). Untick on the latest event to stop."
                       )}
                     </span>
                   </span>
