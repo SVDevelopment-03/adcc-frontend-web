@@ -823,7 +823,7 @@ export function CommunityDetail() {
                             event.status === 'Draft' ? '#6B7280' : '#EF4444',
                         }}
                       >
-                        {event.status || 'Unknown'}
+                        {event.status ? t(`data.statuses.${event.status}`, event.status) : 'Unknown'}
                       </span>
                       <span className="text-xs" style={{ color: '#999' }}>
                         {t('communities.detail.eventsTab.participants', { count: event.currentParticipants || 0 })}

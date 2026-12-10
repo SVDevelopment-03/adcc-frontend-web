@@ -471,7 +471,7 @@ console.log('upcoming track',upcomingEvents);
                                   event.status === 'Full' ? '#F59E0B' : '#3B82F6',
                               }}
                             >
-                              {event.status}
+                              {t(`data.statuses.${event.status}`, event.status)}
                             </span>
                           )}
                         </div>
