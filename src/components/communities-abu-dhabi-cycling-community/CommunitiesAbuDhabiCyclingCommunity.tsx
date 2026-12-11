@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { scrollToAppListing } from "../../utils/appStoreLink";
 import { useTranslation } from "react-i18next";
+import { useEventCategories } from "../../hooks/useLookups";
+import { ShareEventButton } from "../public/ShareEventButton";
 import { CalendarDays, Route, Users } from "lucide-react";
 import i18n from "../../i18n";
 import {
@@ -11,7 +13,7 @@ import {
 } from "../../services/communitiesApi";
 import { EventApiResponse, getEventsPage } from "../../services/eventsApi";
 import { AnimatedButton } from "../ui/AnimatedButton";
-import { isEventCancelled, isEventClosed } from "../../utils/eventStatus";
+import { isEventCancelledOrPostponed, isEventClosed } from "../../utils/eventStatus";
 import { EventClosedOverlay } from "../ui/EventClosedOverlay";
 
 const TARGET_COMMUNITY_TITLE = "Abu Dhabi Cycling Community";
@@ -371,6 +373,7 @@ function EventMeta({ icon, text }: { icon: string; text: string }) {
 }
 
 function EventCard({ event }: { event: EventApiResponse }) {
+  const { resolveLabel: resolveCategory } = useEventCategories();
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const image =
@@ -402,17 +405,18 @@ function EventCard({ event }: { event: EventApiResponse }) {
   return (
     <div className="flex w-full flex-col">
       <div className="relative h-[260px] w-full overflow-hidden rounded-[14px] bg-black/5">
+        <ShareEventButton event={event} />
         <img
           src={image}
           alt={event.title}
           className="h-full w-full object-cover"
         />
-        {isEventCancelled(event) && <EventClosedOverlay status={event.status} />}
+        {isEventCancelledOrPostponed(event) && <EventClosedOverlay status={event.status} />}
         <span
           className="absolute right-4 top-4 rounded-full bg-black/40 px-[18px] py-[9px] text-[15px] font-medium text-white backdrop-blur-[15px]"
           style={{ fontFamily: "'Bebas Kai',sans-serif" }}
         >
-          {event.category || t("public.common.eventFallback")}
+          {resolveCategory(event.category) || t("public.common.eventFallback")}
         </span>
       </div>
 

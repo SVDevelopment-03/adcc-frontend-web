@@ -45,8 +45,22 @@ function mapLookup(raw: any): LookupItem {
   };
 }
 
+// Requests for the same list that are already in flight are shared, so a page
+// with many cards using the same lookup makes one network call. Nothing is kept
+// after the request settles, so edits on the Data & Categories page show up.
+const inFlightLookups = new Map<string, Promise<LookupItem[]>>();
+
 /** Public read — used by dropdowns/filters/badges. Returns active entries only. */
-export const getLookups = async (type: string, parentValue?: string): Promise<LookupItem[]> => {
+export const getLookups = (type: string, parentValue?: string): Promise<LookupItem[]> => {
+  const key = `${type}|${parentValue ?? ''}`;
+  const existing = inFlightLookups.get(key);
+  if (existing) return existing;
+  const request = fetchLookups(type, parentValue).finally(() => inFlightLookups.delete(key));
+  inFlightLookups.set(key, request);
+  return request;
+};
+
+const fetchLookups = async (type: string, parentValue?: string): Promise<LookupItem[]> => {
   try {
     const { data } = await publicApi.get<{ success: boolean; data?: any[] }>('/v1/lookups', {
       params: parentValue ? { type, parentValue } : { type },

@@ -40,7 +40,7 @@ export interface EventApiResponse {
   organizedBy?: string;
   /** Organiser name in the requested language (resolved by the API). */
   organizedByName?: string;
-  status: 'Draft' | 'Open' | 'Full' | 'Closed' | 'Disabled' | 'Cancelled' | 'Completed' | 'Archived' | 'draft' | 'open' | 'full' | 'completed' | 'archived' | 'cancelled' | 'reoprn' | 'disable';
+  status: 'Draft' | 'Open' | 'Full' | 'Closed' | 'Disabled' | 'Cancelled' | 'Postponed' | 'Completed' | 'Archived' | 'draft' | 'open' | 'full' | 'completed' | 'archived' | 'cancelled' | 'reoprn' | 'disable';
   createdAt?: string;
   updatedAt?: string;
   views?: number;

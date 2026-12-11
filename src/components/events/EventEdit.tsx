@@ -5,6 +5,7 @@ import { UserRole } from '../../App';
 import { useNavigate, useParams } from 'react-router-dom';
 import { getEventByIdEn, updateEvent as updateEventApi, deleteEvent as deleteEventApi, disableEvent as disableEventApi, closeEventRegistration, reopenEventRegistration, completeEvent as completeEventApi, deleteEventGalleryImage, EventApiResponse } from '../../services/eventsApi';
 import { EventTypeSelector } from './EventTypeSelector';
+import { TranslateToArabicButton } from './TranslateToArabicButton';
 import { useEventCategories, useEventAmenities, useEventOrganizers } from '../../hooks/useLookups';
 import { ManageLookupLink } from '../lookups/ManageLookupLink';
 import { getAllTracksEn, deleteTrack } from '../../services/trackService';
@@ -217,7 +218,7 @@ export function EventEdit({ role }: EventEditProps) {
     categories: string;
     rewardPoints: number;
     rewardBadge: string;
-    status: 'Draft' | 'Open' | 'Full' | 'Closed' | 'Disabled' | 'Cancelled' | 'Completed' | 'Archived';
+    status: 'Draft' | 'Open' | 'Full' | 'Closed' | 'Disabled' | 'Cancelled' | 'Postponed' | 'Completed' | 'Archived';
     isFeatured: boolean;
     repeatWeekly: boolean;
     allowCancellation: boolean;
@@ -294,13 +295,14 @@ export function EventEdit({ role }: EventEditProps) {
       };
       const communityId = resolveId(ev.communityId ?? ev.community);
       const trackId = resolveId(ev.trackId ?? ev.track);
-      const statusMap: Record<string, 'Draft' | 'Open' | 'Full' | 'Closed' | 'Disabled' | 'Cancelled' | 'Completed' | 'Archived'> = {
+      const statusMap: Record<string, 'Draft' | 'Open' | 'Full' | 'Closed' | 'Disabled' | 'Cancelled' | 'Postponed' | 'Completed' | 'Archived'> = {
         'Draft': 'Draft', 'draft': 'Draft',
         'Open': 'Open', 'open': 'Open',
         'Full': 'Full', 'full': 'Full',
         'Closed': 'Closed', 'closed': 'Closed',
         'Disabled': 'Disabled', 'disabled': 'Disabled', 'disable': 'Disabled',
         'Cancelled': 'Cancelled', 'cancelled': 'Cancelled',
+        'Postponed': 'Postponed', 'postponed': 'Postponed',
         'Completed': 'Completed', 'completed': 'Completed',
         'Archived': 'Archived', 'archived': 'Archived',
       };
@@ -770,9 +772,22 @@ export function EventEdit({ role }: EventEditProps) {
               </div>
 
               <div>
-                <label className="block text-sm mb-2" style={{ color: '#666' }}>
-                  عنوان الحدث <span className="text-gray-400">(Arabic)</span>
-                </label>
+                <div className="flex items-center justify-between gap-3 mb-2">
+                  <label className="block text-sm" style={{ color: '#666' }}>
+                    عنوان الحدث <span className="text-gray-400">(Arabic)</span>
+                  </label>
+                  <TranslateToArabicButton
+                    english={{ title: formData.title || '', description: formData.description || '' }}
+                    arabic={{ title: formData.titleAr || '', description: formData.descriptionAr || '' }}
+                    onTranslated={(tr) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        ...(tr.title ? { titleAr: tr.title } : {}),
+                        ...(tr.description ? { descriptionAr: tr.description } : {}),
+                      }))
+                    }
+                  />
+                </div>
                 <input
                   type="text"
                   value={formData.titleAr}
@@ -1711,6 +1726,7 @@ export function EventEdit({ role }: EventEditProps) {
                   <option value="Closed">{t('events.create.statusOptions.closed')}</option>
                   <option value="Disabled">{t('events.create.statusOptions.disabled')}</option>
                   <option value="Cancelled">{t('events.create.statusOptions.cancelled', 'Cancelled')}</option>
+                  <option value="Postponed">{t('events.create.statusOptions.postponed', 'Postponed')}</option>
                   <option value="Completed">{t('events.create.statusOptions.completed')}</option>
                   <option value="Archived">{t('events.create.statusOptions.archived')}</option>
                 </select>

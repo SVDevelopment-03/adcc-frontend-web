@@ -57,11 +57,25 @@ export function useLookupList(type: string, parentValue?: string) {
     [items, locale]
   );
 
-  /** Resolve a stored value (e.g. event.category) to its localized label, falling back to the raw value. */
+  /**
+   * Resolve a stored value (e.g. event.category) to its localized label,
+   * falling back to the raw value. Older records sometimes store the English
+   * label ("Community Rides") instead of the value ("Community Ride"), in any
+   * casing, so the value and both labels are matched case-insensitively.
+   */
   const resolveLabel = useMemo(() => {
-    const map = new Map(options.map((option) => [option.value, option.label]));
-    return (value?: string | null) => (value ? map.get(value) ?? value : '');
-  }, [options]);
+    const key = (text: string) => text.trim().toLowerCase();
+    const map = new Map<string, string>();
+    for (const item of items) {
+      const display = locale === 'ar' && item.labelAr ? item.labelAr : item.label;
+      for (const candidate of [item.label, item.labelAr, item.value]) {
+        if (candidate && !map.has(key(candidate))) map.set(key(candidate), display);
+      }
+      // The stored value wins over a label that happens to be spelled the same.
+      if (item.value) map.set(key(item.value), display);
+    }
+    return (value?: string | null) => (value ? map.get(key(value)) ?? value : '');
+  }, [items, locale]);
 
   return { items, options, loading, resolveLabel };
 }

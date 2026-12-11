@@ -25,6 +25,7 @@ import { ContentPageHero } from "../public/contentHelpers";
 import { showAppComingSoon } from "../../utils/appStoreLink";
 import { AnimatedButton } from "../ui/AnimatedButton";
 import { useEventCategories } from "../../hooks/useLookups";
+import { ShareEventButton } from "../public/ShareEventButton";
 import { EventClosedOverlay } from "../ui/EventClosedOverlay";
 import { isEventClosed } from "../../utils/eventStatus";
 
@@ -631,7 +632,8 @@ function FilterBar({
 function EventCard({ event }: { event: EventApiResponse }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const tag = event.category || t("public.common.eventFallback");
+  const { resolveLabel: resolveCategory } = useEventCategories();
+  const tag = resolveCategory(event.category) || t("public.common.eventFallback");
   // `mainImage` is the field Event Edit actually keeps current; `eventImage` can go
   // stale (only set at creation), so prefer mainImage first.
   const image =
@@ -681,6 +683,7 @@ function EventCard({ event }: { event: EventApiResponse }) {
           style={{ width: "100%", height: "100%", objectFit: "cover" }}
         />
         {isEventClosed(event) && <EventClosedOverlay status={event.status} />}
+        <ShareEventButton event={event} />
         <span
           style={{
             position: "absolute",

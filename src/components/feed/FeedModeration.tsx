@@ -243,7 +243,8 @@ export function FeedModeration() {
   };
 
   const tabs = useMemo(
-    () => (['pending', 'approved', 'rejected', 'reported', 'banned'] as TabType[]),
+    // 'reported' is hidden: members have no way to report posts yet, so it is always empty.
+    () => (['pending', 'approved', 'rejected', 'banned'] as TabType[]),
     [],
   );
 
@@ -287,7 +288,7 @@ export function FeedModeration() {
       </div>
 
       {/* Tiles */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="p-6 rounded-2xl shadow-sm bg-white">
           <div className="flex items-center gap-3 mb-2">
             <AlertTriangle className="w-5 h-5" style={{ color: '#C12D32' }} />
@@ -315,16 +316,6 @@ export function FeedModeration() {
           </div>
           <p className="text-3xl" style={{ color: '#333' }}>
             {isCountsLoading ? '—' : counts.rejected.toLocaleString()}
-          </p>
-        </div>
-
-        <div className="p-6 rounded-2xl shadow-sm bg-white">
-          <div className="flex items-center gap-3 mb-2">
-            <Ban className="w-5 h-5" style={{ color: '#C12D32' }} />
-            <span className="text-sm" style={{ color: '#666' }}>Reported</span>
-          </div>
-          <p className="text-3xl" style={{ color: '#333' }}>
-            {isCountsLoading ? '—' : counts.reported.toLocaleString()}
           </p>
         </div>
       </div>
@@ -627,14 +618,10 @@ export function FeedModeration() {
             <h3 className="text-xl mb-4" style={{ color: '#333' }}>Post Details</h3>
 
             <div className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="p-3 rounded-lg" style={{ backgroundColor: '#FFF9EF' }}>
                   <p className="text-xs uppercase tracking-wide mb-1" style={{ color: '#666' }}>Status</p>
                   <p className="font-medium" style={{ color: '#333' }}>{selectedPost.status ?? '—'}</p>
-                </div>
-                <div className="p-3 rounded-lg" style={{ backgroundColor: '#FFF9EF' }}>
-                  <p className="text-xs uppercase tracking-wide mb-1" style={{ color: '#666' }}>Reported</p>
-                  <p className="font-medium" style={{ color: '#333' }}>{selectedPost.reported ? 'Yes' : 'No'}</p>
                 </div>
                 <div className="p-3 rounded-lg" style={{ backgroundColor: '#FFF9EF' }}>
                   <p className="text-xs uppercase tracking-wide mb-1" style={{ color: '#666' }}>Post ID</p>

@@ -622,6 +622,7 @@
     "challengeClosed": "Challenge Closed",
     "eventClosed": "Event Closed",
     "eventCancelled": "Event Cancelled",
+    "eventPostponed": "Event Postponed",
     "pageNotFound": "Page not found",
     "pageNotFoundText": "The page you are looking for has moved or no longer exists.",
     "backHome": "Back to home",
@@ -1281,6 +1282,14 @@
     }
   },
   "events": {
+    "translate": {
+      "button": "Translate to Arabic",
+      "loading": "Translating…",
+      "done": "Arabic filled in. Review and edit it, then save.",
+      "failed": "Translation is unavailable right now. Please type the Arabic manually.",
+      "needEnglish": "Enter the English name or description first.",
+      "confirmOverwrite": "This will replace the Arabic text you entered. Continue?"
+    },
     "title": "Events Management",
     "subtitle": "Manage cycling events, races, and community rides",
     "createButton": "Create Event",
@@ -1474,6 +1483,7 @@
         "closed": "Closed",
         "disabled": "Disabled",
         "cancelled": "Cancelled",
+        "postponed": "Postponed",
         "completed": "Completed",
         "archived": "Archived"
       },
@@ -2763,8 +2773,10 @@
       "Active": "Active",
       "Disabled": "Disabled",
       "Cancelled": "Cancelled",
+      "Postponed": "Postponed",
       "upcoming": "Upcoming",
       "cancelled": "Cancelled",
+      "postponed": "Postponed",
       "ongoing": "Ongoing"
     },
     "difficulties": {

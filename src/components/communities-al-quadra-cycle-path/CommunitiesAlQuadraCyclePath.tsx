@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { useEventCategories } from "../../hooks/useLookups";
+import { ShareEventButton } from "../public/ShareEventButton";
 import { scrollToAppListing } from "../../utils/appStoreLink";
-import { isEventCancelled, isEventClosed, isEventDatePast } from "../../utils/eventStatus";
+import { isEventCancelledOrPostponed, isEventClosed, isEventDatePast } from "../../utils/eventStatus";
 import { EventClosedOverlay } from "../ui/EventClosedOverlay";
 import i18n from "../../i18n";
 import { AnimatedButton } from "../ui/AnimatedButton";
@@ -457,6 +459,7 @@ function EventMeta({ icon, text }: { icon: string; text: string }) {
 }
 
 function EventCard({ event }: { event: EventApiResponse }) {
+  const { resolveLabel: resolveCategory } = useEventCategories();
   const { t } = useTranslation();
   const navigate = useNavigate();
   const image =
@@ -473,18 +476,19 @@ function EventCard({ event }: { event: EventApiResponse }) {
   return (
     <div className="flex w-full flex-col">
       <div className="relative h-[260px] w-full overflow-hidden rounded-[14px] bg-black/5">
+        <ShareEventButton event={event} />
         <img
           src={image}
           alt={event.title}
           className="h-full w-full object-cover"
         />
-        {isEventCancelled(event) && <EventClosedOverlay status={event.status} />}
+        {isEventCancelledOrPostponed(event) && <EventClosedOverlay status={event.status} />}
 
         <span
           className="absolute right-4 top-4 rounded-full bg-black/40 px-[18px] py-[9px] text-[15px] font-medium text-white backdrop-blur-[15px]"
           style={{ fontFamily: "'Bebas Kai',sans-serif" }}
         >
-          {event.category || t("public.common.eventFallback")}
+          {resolveCategory(event.category) || t("public.common.eventFallback")}
         </span>
       </div>
 
@@ -634,11 +638,11 @@ export default function TrackDetailPage() {
   const [error, setError] = useState("");
 
   // "Upcoming events" must never show an event whose date has passed; a
-  // cancelled upcoming event stays, stamped "Cancelled"
+  // cancelled/postponed upcoming event stays, stamped "Cancelled"/"Postponed"
   const upcomingOnly = (list?: EventApiResponse[]) =>
     (list || []).filter(
       (item) =>
-        !isEventClosed(item) || (isEventCancelled(item) && !isEventDatePast(item)),
+        !isEventClosed(item) || (isEventCancelledOrPostponed(item) && !isEventDatePast(item)),
     );
 
   useEffect(() => {

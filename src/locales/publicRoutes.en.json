@@ -152,6 +152,29 @@
     }
   },
   "events": {
+    "share": {
+      "button": "Share",
+      "ariaLabel": "Share this event",
+      "detailsLink": "Event details & registration:",
+      "dateLabel": "Date:",
+      "timeLabel": "Time:",
+      "copied": "Event details copied. Paste them into WhatsApp or any app.",
+      "failed": "Couldn't share this event. Please copy the page link instead.",
+      "dialogTitle": "Share this event",
+      "whatsapp": "WhatsApp",
+      "facebook": "Facebook",
+      "x": "X",
+      "linkedin": "LinkedIn",
+      "email": "Email",
+      "copyText": "Copy text",
+      "copyImage": "Copy image",
+      "more": "More…",
+      "textCopied": "Event details copied.",
+      "imageCopied": "Image copied. Paste it into WhatsApp, then paste the text as the caption.",
+      "imageCopyFailed": "Couldn't copy the image in this browser. Right-click the picture and choose \"Copy image\".",
+      "imageTip": "WhatsApp copies the event image for you: press Ctrl+V (⌘V on Mac) in the chat to attach it.",
+      "whatsappImageReady": "The event image is copied. In the WhatsApp chat, press {{keys}} to attach it, then send. The text is already filled in."
+    },
     "hero": {
       "titleWords": ["Events"],
       "breadcrumb": ["Home", "/", "Events"]

@@ -6,13 +6,13 @@ import { MessageSquare, ShoppingBag, AlertCircle } from 'lucide-react';
 interface PendingApprovalsProps {
   pendingFeedPosts?: number;
   pendingStoreItems?: number;
+  /** Not shown: members can't report posts yet. Kept so callers still compile. */
   reportedFeedPosts?: number;
 }
 
 export function PendingApprovals({
   pendingFeedPosts = 0,
   pendingStoreItems = 0,
-  reportedFeedPosts = 0,
 }: PendingApprovalsProps) {
   const navigate = useNavigate();
   const { t } = useTranslation();
@@ -20,7 +20,6 @@ export function PendingApprovals({
   const approvals = [
     { type: 'feed', count: pendingFeedPosts, label: t('dashboard.pendingPosts'), icon: <MessageSquare className="w-5 h-5" /> },
     { type: 'marketplace', count: pendingStoreItems, label: t('dashboard.marketplaceItems'), icon: <ShoppingBag className="w-5 h-5" /> },
-    { type: 'reports', count: reportedFeedPosts, label: t('dashboard.reportedContent'), icon: <AlertCircle className="w-5 h-5" /> },
   ];
 
   return (

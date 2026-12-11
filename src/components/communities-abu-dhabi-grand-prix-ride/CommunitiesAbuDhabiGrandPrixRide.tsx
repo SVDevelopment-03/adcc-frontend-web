@@ -30,6 +30,8 @@ import {
   getEventsPage,
 } from "../../services/eventsApi";
 import InternalEventRegistration from "./InternalEventRegistration";
+import { useEventCategories } from "../../hooks/useLookups";
+import { ShareEventButton } from "../public/ShareEventButton";
 import { AnimatedButton } from "../ui/AnimatedButton";
 
 type TFunction = (key: string, options?: Record<string, unknown>) => string;
@@ -499,7 +501,8 @@ function HeroSection({ event }: { event: GrandPrixEvent }) {
   );
 }
 
-const JOIN_EVENT_BUTTON_CLASS = "mt-5";
+// Spacing comes from the row holding the join + share buttons.
+const JOIN_EVENT_BUTTON_CLASS = "";
 
 function AboutSection({ event }: { event: GrandPrixEvent }) {
   const { t } = useTranslation();
@@ -514,7 +517,9 @@ function AboutSection({ event }: { event: GrandPrixEvent }) {
         {event.description}
       </p>
       {/* No joining once the event is over. Internal events register on the
-          website form; external ones on their own link or in the app. */}
+          website form; external ones on their own link or in the app.
+          Sharing stays available in every state. */}
+      <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
       {isEventClosed(event) ? null : isEventFull(event) ? (
         <p className={`${JOIN_EVENT_BUTTON_CLASS} text-[18px] font-semibold uppercase text-black/60`}>
           {t("public.events.detail.register.eventFull", "Event full")}
@@ -543,6 +548,8 @@ function AboutSection({ event }: { event: GrandPrixEvent }) {
           {t("public.events.detail.joinEvent")}
         </AnimatedButton>
       )}
+        <ShareEventButton event={event} variant="pill" />
+      </div>
     </section>
   );
 }
@@ -601,7 +608,7 @@ function RegisterCard({
         inRow ? "xl:w-[330px]" : ""
       }`}
     >
-      <p className="absolute left-4 top-[14px] flex items-center gap-[6px] text-[12px] font-medium leading-[18px] lg:left-6 lg:top-[19px] lg:text-[14px]">
+      <p className="absolute start-4 top-[14px] flex items-center gap-[6px] text-[12px] font-medium leading-[18px] lg:start-6 lg:top-[19px] lg:text-[14px]">
         <span className="h-[7px] w-[7px] rounded-full bg-white" />
         {closed
           ? t("common.eventClosed", "Event Closed")
@@ -610,19 +617,19 @@ function RegisterCard({
             : t("public.events.detail.register.registerNow")}
       </p>
 
-      <h3 className="grand-prix-bebas absolute left-4 top-[44px] text-[28px] uppercase leading-tight lg:left-6 lg:top-[56px] lg:text-[36px]">
+      <h3 className="grand-prix-bebas absolute start-4 top-[44px] text-[28px] uppercase leading-tight lg:start-6 lg:top-[56px] lg:text-[36px]">
         {formatFee(event, t)}
       </h3>
-      <p className="absolute left-4 top-[78px] text-[11px] leading-5 text-white/60 lg:left-6 lg:top-[96px] lg:text-[12px]">
+      <p className="absolute start-4 top-[78px] text-[11px] leading-5 text-white/60 lg:start-6 lg:top-[96px] lg:text-[12px]">
         {spotsText}
       </p>
 
-      <div className="absolute bottom-[12px] left-4 right-4 h-[60px] border-t border-white/10 lg:bottom-[14px] lg:left-6 lg:right-6 lg:h-[71px]">
-        <span className="absolute left-[10px] top-[24px] flex items-center gap-[6px] text-[11px] font-medium leading-5 lg:left-[13px] lg:top-[31px] lg:text-[13px]">
+      <div className="absolute bottom-[12px] start-4 end-4 h-[60px] border-t border-white/10 lg:bottom-[14px] lg:start-6 lg:end-6 lg:h-[71px]">
+        <span className="absolute start-[10px] top-[24px] flex items-center gap-[6px] text-[11px] font-medium leading-5 lg:start-[13px] lg:top-[31px] lg:text-[13px]">
           <span className="h-[7px] w-[7px] rounded-full bg-white" />
           {t("public.events.detail.register.organizedBy")}
         </span>
-        <div className="absolute right-0 top-[12px] flex h-9 items-center gap-2 lg:h-10 lg:top-[17px]">
+        <div className="absolute end-0 top-[12px] flex h-9 items-center gap-2 lg:h-10 lg:top-[17px]">
           <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#019839] lg:h-10 lg:w-10">
             <Bike className="h-[14px] w-[14px] lg:h-4 lg:w-4" />
           </span>
@@ -1024,7 +1031,15 @@ export default function CommunitiesAbuDhabiGrandPrixRide() {
     // in the old language until a full page reload.
   }, [selectedEventId, i18n.language]);
 
-  const stats = useMemo(() => getStats(event, t), [event, t]);
+  // Show the category's label in the page language (e.g. "جولات مجتمعية"),
+  // not the stored English value.
+  const { resolveLabel: resolveCategory } = useEventCategories();
+  const localizedEvent = useMemo(
+    () => (event ? { ...event, category: resolveCategory(event.category) || event.category } : event),
+    [event, resolveCategory],
+  );
+
+  const stats = useMemo(() => getStats(localizedEvent, t), [localizedEvent, t]);
   const facilities = useMemo(() => getFacilities(event), [event]);
   const schedule = useMemo(() => getSchedule(event, t), [event, t]);
   const faqs = useMemo(() => getFaqs(event, t), [event, t]);
@@ -1056,7 +1071,7 @@ export default function CommunitiesAbuDhabiGrandPrixRide() {
       )}
       {!loading && !error && event && (
         <>
-          <HeroSection event={event} />
+          <HeroSection event={localizedEvent ?? event} />
           <AboutSection event={event} />
           <StatsStrip event={event} stats={stats} />
           <FacilitiesSection facilities={facilities} />

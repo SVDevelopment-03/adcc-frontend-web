@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { MessageSquare, ShoppingBag, AlertCircle, UserX, Flag } from 'lucide-react';
+import { MessageSquare, ShoppingBag, AlertCircle, UserX } from 'lucide-react';
 import { StatCard } from './StatCard';
 import {
   getDashboardSummary,
@@ -85,17 +85,11 @@ export function ModeratorDashboard() {
       )}
 
       {/* Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         <StatCard
           label={t('dashboard.moderator.pendingPosts')}
           value={loading ? '—' : formatStat(mod?.pendingPosts ?? 0)}
           icon={<MessageSquare className="w-6 h-6" />}
-          onClick={() => navigate('/feed')}
-        />
-        <StatCard
-          label={t('dashboard.moderator.reportedContent')}
-          value={loading ? '—' : formatStat(mod?.reportedContent ?? 0)}
-          icon={<Flag className="w-6 h-6" />}
           onClick={() => navigate('/feed')}
         />
         <StatCard
