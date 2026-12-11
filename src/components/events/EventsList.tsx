@@ -468,6 +468,7 @@ export function EventsList({ role }: EventsListProps) {
               <option value="Closed">{t('data.statuses.Closed', 'Closed')}</option>
               <option value="Disabled">{t('data.statuses.Disabled', 'Disabled')}</option>
               <option value="Cancelled">{t('data.statuses.Cancelled', 'Cancelled')}</option>
+              <option value="Postponed">{t('data.statuses.Postponed', 'Postponed')}</option>
               <option value="Completed">{t('events.filters.completed')}</option>
               <option value="Archived">{t('events.filters.archived')}</option>
               <option value="Trash">{t('trash.status', 'Trash')}</option>
@@ -656,6 +657,7 @@ export function EventsList({ role }: EventsListProps) {
                               event.status === 'Full' ? '#F59E0B' :
                                 event.status === 'Completed' ? '#3B82F6' :
                                   event.status === 'Cancelled' ? '#991B1B' :
+                                  event.status === 'Postponed' ? '#7C3AED' :
                                   event.status === 'Draft' ? '#6B7280' : '#EF4444'
                         }}
                       >

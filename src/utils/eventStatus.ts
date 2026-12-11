@@ -1,9 +1,10 @@
 /**
- * Statuses that mean an event is over regardless of its date. A cancelled event
- * counts as closed: it stays listed (with a "Cancelled" stamp) but has no
- * "View details" button, no detail page and takes no registrations.
+ * Statuses that mean an event is over regardless of its date. A cancelled or
+ * postponed event counts as closed: it stays listed (with an "Event Cancelled" /
+ * "Event Postponed" stamp) but has no "View details" button, no detail page and
+ * takes no registrations.
  */
-const CLOSED_STATUSES = ['Completed', 'Closed', 'Cancelled', 'Archived'];
+const CLOSED_STATUSES = ['Completed', 'Closed', 'Cancelled', 'Postponed', 'Archived'];
 
 type EventLike = { eventDate?: string | Date | null; status?: string | null };
 
@@ -33,6 +34,16 @@ export const getSpotsLeft = (event: { maxParticipants?: number | null; currentPa
 /** The admin cancelled the event (Events → Cancel Event). */
 export const isEventCancelled = (event: EventLike): boolean => event.status === 'Cancelled';
 
+/** The admin set the event to Postponed (Edit → Status). */
+export const isEventPostponed = (event: EventLike): boolean => event.status === 'Postponed';
+
+/**
+ * Cancelled or postponed: the event stays listed by its date with a stamp,
+ * but can't be opened or joined.
+ */
+export const isEventCancelledOrPostponed = (event: EventLike): boolean =>
+  isEventCancelled(event) || isEventPostponed(event);
+
 /** The event's day is over (it stays current through the whole event day). */
 export const isEventDatePast = (event: EventLike): boolean => {
   const time = eventTime(event);
@@ -56,9 +67,9 @@ export const isEventClosed = (event: EventLike): boolean => {
  * first); a cancelled event is ordered by its date only. Mirrors the ordering of GET /v1/events.
  */
 export const sortClosedEventsLast = <T extends EventLike>(events: T[]): T[] => {
-  // A cancelled event keeps its place by date; it only moves down once its day has passed.
+  // A cancelled/postponed event keeps its place by date; it only moves down once its day has passed.
   const closedForOrder = (event: EventLike) =>
-    isEventCancelled(event) ? isEventDatePast(event) : isEventClosed(event);
+    isEventCancelledOrPostponed(event) ? isEventDatePast(event) : isEventClosed(event);
   return [...events].sort((a, b) => {
     const aClosed = closedForOrder(a);
     const bClosed = closedForOrder(b);

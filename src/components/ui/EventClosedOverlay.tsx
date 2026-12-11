@@ -4,9 +4,9 @@ import { useTranslation } from 'react-i18next';
 interface EventClosedOverlayProps {
   /** Smaller stamp for thumbnails (e.g. the 128px dashboard list image). */
   size?: 'sm' | 'md';
-  /** Stamp text; defaults to "Event Closed" ("Event Cancelled" for a cancelled event). */
+  /** Stamp text; defaults to "Event Closed" ("Event Cancelled" / "Event Postponed" by status). */
   label?: string;
-  /** The event's status: a cancelled event gets the "Event Cancelled" stamp. */
+  /** The event's status: cancelled/postponed events get their own stamp. */
   status?: string | null;
 }
 
@@ -50,7 +50,9 @@ export function EventClosedOverlay({ size = 'md', label, status }: EventClosedOv
         {label ??
           (status === 'Cancelled'
             ? t('common.eventCancelled', 'Event Cancelled')
-            : t('common.eventClosed', 'Event Closed'))}
+            : status === 'Postponed'
+              ? t('common.eventPostponed', 'Event Postponed')
+              : t('common.eventClosed', 'Event Closed'))}
       </span>
     </div>
   );

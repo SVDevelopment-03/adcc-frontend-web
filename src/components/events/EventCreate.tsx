@@ -8,6 +8,7 @@ import { gccCountries, getCitiesByCountry, normalizeCountryValue, type GCCCountr
 import { createEvent } from '../../services/eventsApi';
 import { getPagesErrorMessage } from '../../services/pagesApi';
 import { EventTypeSelector } from './EventTypeSelector';
+import { TranslateToArabicButton } from './TranslateToArabicButton';
 import { getAllCommunities, deleteCommunity as deleteCommunityApi, CommunityApiResponse } from '../../services/communitiesApi';
 import { ImagePickerModal } from '../media/ImagePickerModal';
 import { FieldError } from '../ui/FieldError';
@@ -633,9 +634,22 @@ const removeBadgeImage = () => {
               </div>
 
               <div>
-                <label className="block text-sm mb-2" style={{ color: '#666' }}>
-                  اسم الحدث <span className="text-gray-400">(Arabic)</span>
-                </label>
+                <div className="flex items-center justify-between gap-3 mb-2">
+                  <label className="block text-sm" style={{ color: '#666' }}>
+                    اسم الحدث <span className="text-gray-400">(Arabic)</span>
+                  </label>
+                  <TranslateToArabicButton
+                    english={{ title: formData.title || '', description: formData.description || '' }}
+                    arabic={{ title: formData.titleAr || '', description: formData.descriptionAr || '' }}
+                    onTranslated={(tr) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        ...(tr.title ? { titleAr: tr.title } : {}),
+                        ...(tr.description ? { descriptionAr: tr.description } : {}),
+                      }))
+                    }
+                  />
+                </div>
                 <input
                   type="text"
                   value={formData.titleAr}
