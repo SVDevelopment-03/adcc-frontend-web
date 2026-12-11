@@ -145,6 +145,22 @@ export const getEventsPage = async (params?: GetEventsParams): Promise<GetEvents
   }
 };
 
+/**
+ * Every event (all pages). The API returns at most 100 per page, so callers
+ * that need complete counts (e.g. events per track) must not use one page.
+ */
+export const getAllEventsAllPages = async (params?: GetEventsParams): Promise<EventApiResponse[]> => {
+  const limit = 100;
+  const first = await getEventsPage({ includeUnpublished: true, ...params, page: 1, limit });
+  const events = [...first.events];
+  const pages = Math.min(first.pagination?.pages || 1, 50);
+  for (let page = 2; page <= pages; page += 1) {
+    const next = await getEventsPage({ includeUnpublished: true, ...params, page, limit });
+    events.push(...next.events);
+  }
+  return events;
+};
+
 // Get all events with optional filtering and pagination.
 // Used by the admin dashboard only, so it includes unpublished (Draft/Disabled/Archived) events.
 export const getAllEvents = async (params?: GetEventsParams): Promise<EventApiResponse[]> => {

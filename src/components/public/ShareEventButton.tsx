@@ -1,13 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Copy, Image as ImageIcon, Mail, Share2 } from 'lucide-react';
+import { Check, Link as LinkIcon, Mail, Share2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
+import * as DialogPrimitive from '@radix-ui/react-dialog@1.1.6';
 import {
   buildEventShareText,
   canCopyImage,
   copyEventImage,
-  copyText,
+  copyEventShare,
   getEventImageUrl,
   getEventShareLinks,
   prefersNativeShare,
@@ -133,7 +133,6 @@ function ShareEventDialog({
   const links = useMemo(() => getEventShareLinks(event, text), [event, text]);
   const imageUrl = getEventImageUrl(event);
   const imageCopySupported = !!imageUrl && canCopyImage();
-  const systemShareSupported = typeof navigator.share === 'function';
 
   // Start downloading the image as soon as the window opens, so copying it is instant.
   useEffect(() => {
@@ -166,21 +165,19 @@ function ShareEventDialog({
     }
   };
 
-  const handleCopyText = async () => {
-    if (await copyText(text)) toast.success(t('public.events.share.textCopied'));
-    else toast.error(t('public.events.share.failed'));
+  // "Copy link" copies the whole share message (title, date, time, link), so
+  // pasting it anywhere gives the same format as sharing.
+  const [linkCopied, setLinkCopied] = useState(false);
+  const handleCopyLink = async () => {
+    if (await copyEventShare(event, lang, labels)) {
+      setLinkCopied(true);
+      window.setTimeout(() => setLinkCopied(false), 2000);
+      toast.success(t('public.events.share.linkCopied'));
+    } else {
+      toast.error(t('public.events.share.failed'));
+    }
   };
 
-  const handleCopyImage = async () => {
-    if (await copyEventImage(event)) toast.success(t('public.events.share.imageCopied'));
-    else toast.error(t('public.events.share.imageCopyFailed'));
-  };
-
-  const handleMore = async () => {
-    const outcome = await shareEvent(event, lang, labels);
-    if (outcome === 'copied') toast.success(t('public.events.share.copied'));
-    if (outcome === 'failed') toast.error(t('public.events.share.failed'));
-  };
 
   const options: Array<{ key: string; label: string; icon: React.ReactNode; color: string; onClick: () => void }> = [
     { key: 'whatsapp', label: t('public.events.share.whatsapp'), icon: <WhatsAppIcon />, color: '#25D366', onClick: handleWhatsApp },
@@ -191,13 +188,26 @@ function ShareEventDialog({
   ];
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        className="max-w-[440px] gap-4 bg-white p-5 text-black sm:p-6"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <DialogTitle className="pe-6 text-start text-[18px]">{t('public.events.share.dialogTitle')}</DialogTitle>
-        <DialogDescription className="sr-only">{event.title}</DialogDescription>
+    <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
+      <DialogPrimitive.Portal>
+        {/* z-[1000]: above the fixed public header (z-[100]), like ComingSoonPopup. */}
+        <DialogPrimitive.Overlay className="data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-[1000] bg-black/60" />
+        <DialogPrimitive.Content
+          className="data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed left-[50%] top-[50%] z-[1000] grid max-h-[calc(100dvh-2rem)] w-full max-w-[min(440px,calc(100%-2rem))] translate-x-[-50%] translate-y-[-50%] gap-4 overflow-y-auto rounded-2xl bg-white p-5 text-black shadow-lg duration-200 sm:p-6"
+          onClick={(e) => e.stopPropagation()}
+        >
+        <div className="flex items-center justify-between gap-3">
+          <DialogPrimitive.Title className="text-start text-[18px] font-semibold">
+            {t('public.events.share.dialogTitle')}
+          </DialogPrimitive.Title>
+          <DialogPrimitive.Close
+            aria-label={t('common.close', 'Close')}
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-black/60 transition-colors hover:bg-black/5 hover:text-black"
+          >
+            <X className="h-5 w-5" />
+          </DialogPrimitive.Close>
+        </div>
+        <DialogPrimitive.Description className="sr-only">{event.title}</DialogPrimitive.Description>
 
         {/* Preview: what the shared message looks like */}
         <div className="overflow-hidden rounded-xl border border-black/10 bg-[#F0F2F5]">
@@ -228,39 +238,21 @@ function ShareEventDialog({
           ))}
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          {imageCopySupported && (
-            <button
-              type="button"
-              onClick={handleCopyImage}
-              className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-black/15 px-4 py-2 text-[13px] font-medium hover:border-[#019839] hover:text-[#019839]"
-            >
-              <ImageIcon className="h-4 w-4" /> {t('public.events.share.copyImage')}
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={handleCopyText}
-            className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-black/15 px-4 py-2 text-[13px] font-medium hover:border-[#019839] hover:text-[#019839]"
-          >
-            <Copy className="h-4 w-4" /> {t('public.events.share.copyText')}
-          </button>
-          {systemShareSupported && (
-            <button
-              type="button"
-              onClick={handleMore}
-              className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-black/15 px-4 py-2 text-[13px] font-medium hover:border-[#019839] hover:text-[#019839]"
-            >
-              <Share2 className="h-4 w-4" /> {t('public.events.share.more')}
-            </button>
-          )}
-        </div>
+        <button
+          type="button"
+          onClick={handleCopyLink}
+          className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-black/15 px-4 py-2 text-[13px] font-medium hover:border-[#019839] hover:text-[#019839]"
+        >
+          {linkCopied ? <Check className="h-4 w-4 text-[#019839]" /> : <LinkIcon className="h-4 w-4" />}
+          {linkCopied ? t('public.events.share.copied_short') : t('public.events.share.copyLink')}
+        </button>
 
         {imageCopySupported && (
           <p className="text-start text-[12px] leading-snug text-black/50">{t('public.events.share.imageTip')}</p>
         )}
-      </DialogContent>
-    </Dialog>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 }
 
