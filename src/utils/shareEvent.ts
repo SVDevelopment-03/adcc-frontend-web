@@ -249,3 +249,65 @@ export const copyText = async (text: string): Promise<boolean> => {
     return false;
   }
 };
+
+// ─── Copy link: the share message, ready to paste anywhere ─────────────────
+
+const escapeHtml = (value: string) =>
+  value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
+/**
+ * The share message as HTML, for apps that paste formatted text (email, Word,
+ * Google Docs, Teams...): event image, bold title, date, time, clickable link.
+ */
+export const buildEventShareHtml = (event: ShareableEvent, lang: string, labels: ShareLabels): string => {
+  const url = getEventUrl(event);
+  const image = getEventImageUrl(event);
+  const dir = lang === 'ar' ? 'rtl' : 'ltr';
+  // Same lines as the text version, minus the title (bold below) and the link (clickable below).
+  const lines = buildEventShareText(event, lang, labels)
+    .split('\n')
+    .slice(1)
+    .filter((line) => line.trim() && line !== labels.detailsLink && line !== url);
+
+  return [
+    `<div dir="${dir}">`,
+    image ? `<p><img src="${escapeHtml(image)}" alt="${escapeHtml(event.title || '')}" width="480" style="max-width:100%;height:auto;border-radius:8px"></p>` : '',
+    `<p><b>${escapeHtml((event.title || '').trim())}</b></p>`,
+    lines.length ? `<p>${lines.map(escapeHtml).join('<br>')}</p>` : '',
+    `<p>${escapeHtml(labels.detailsLink)}<br><a href="${escapeHtml(url)}">${escapeHtml(url)}</a></p>`,
+    '</div>',
+  ].join('');
+};
+
+/**
+ * Copies the share message (same text as Share) to the clipboard. Chats and
+ * plain-text fields get the WhatsApp-style text (*bold* title, link -> preview
+ * card with the event image); email/documents get the formatted HTML version.
+ */
+export const copyEventShare = async (
+  event: ShareableEvent,
+  lang: string,
+  labels: ShareLabels,
+): Promise<boolean> => {
+  const text = buildEventShareText(event, lang, labels);
+  const ClipboardItemCtor = (window as any).ClipboardItem;
+  if (ClipboardItemCtor && typeof navigator.clipboard?.write === 'function') {
+    try {
+      const html = buildEventShareHtml(event, lang, labels);
+      await navigator.clipboard.write([
+        new ClipboardItemCtor({
+          'text/plain': new Blob([text], { type: 'text/plain' }),
+          'text/html': new Blob([html], { type: 'text/html' }),
+        }),
+      ]);
+      return true;
+    } catch {
+      // fall back to plain text below
+    }
+  }
+  return copyText(text);
+};

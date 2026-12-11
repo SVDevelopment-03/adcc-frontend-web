@@ -294,7 +294,7 @@ export default function App() {
           <SiteRoutingProvider>
             <AppContent />
           </SiteRoutingProvider>
-          <Toaster position="top-right" />
+          <Toaster position="top-right" closeButton />
           <ComingSoonPopup />
         </LocaleProvider>
       </BrowserRouter>

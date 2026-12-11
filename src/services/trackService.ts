@@ -537,7 +537,9 @@ export const deleteTrack = async (id: string): Promise<void> => {
 // Tracks currently in the Trash (dashboard only, not cached)
 export const getTrashedTracks = async (): Promise<Track[]> => {
   try {
-    const response = await api.get("/v1/tracks", {
+    // English codes (status/difficulty/city), like getAllTracksEn: the Tracks
+    // list translates them itself and its filters compare English values.
+    const response = await api.get("/v1/en/tracks", {
       params: { status: "trash", limit: 500, page: 1 },
     });
     const data = (response.data as any)?.data ?? response.data;

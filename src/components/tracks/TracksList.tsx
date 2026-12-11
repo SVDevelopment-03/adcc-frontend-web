@@ -7,8 +7,8 @@ import { UserRole } from '../../App';
 import { toast } from 'sonner';
 import { CardSkeleton } from '../ui/skeleton';
 import { getTrackUpcomingEvents, getTrackCommunities } from '../../data/tracksData';
-import { getAllTracks, deleteTrack, Track, archiveTrack, getTrashedTracks, restoreTrack, permanentlyDeleteTrack } from '../../services/trackService';
-import { getAllEvents, EventApiResponse } from '../../services/eventsApi';
+import { getAllTracksEn, deleteTrack, Track, archiveTrack, getTrashedTracks, restoreTrack, permanentlyDeleteTrack } from '../../services/trackService';
+import { getAllEventsAllPages, EventApiResponse } from '../../services/eventsApi';
 import { getAllCommunities, deleteCommunity as deleteCommunityApi, CommunityApiResponse } from '../../services/communitiesApi';
 
 
@@ -50,8 +50,11 @@ export function TracksList({ role }: TracksListProps) {
       setError(null);
 
       const [results, eventsRes, communitiesRes] = await Promise.all([
-        isTrashView ? getTrashedTracks() : getAllTracks(),
-        getAllEvents(),
+        // English codes: the list translates status/difficulty/city itself and
+        // the filters compare English values (Arabic API values never matched).
+        isTrashView ? getTrashedTracks() : getAllTracksEn(),
+        // All pages: one page (10 events) undercounted "Events" / "Has Events".
+        getAllEventsAllPages(),
         getAllCommunities(),
       ]);
 
@@ -99,14 +102,16 @@ export function TracksList({ role }: TracksListProps) {
     });
 
     communities.forEach((community) => {
-      const trackId = getTrackId(community.trackId);
-      if (!trackId) return;
+      // A community lists its tracks as an array (older records: one id).
+      const refs = Array.isArray(community.trackId) ? community.trackId : [community.trackId];
+      const trackIds = new Set(refs.map((ref: any) => getTrackId(ref)).filter(Boolean) as string[]);
 
-      if (!stats[trackId]) {
-        stats[trackId] = { eventsCount: 0, communitiesCount: 0 };
-      }
-
-      stats[trackId].communitiesCount += 1;
+      trackIds.forEach((trackId) => {
+        if (!stats[trackId]) {
+          stats[trackId] = { eventsCount: 0, communitiesCount: 0 };
+        }
+        stats[trackId].communitiesCount += 1;
+      });
     });
 
     return stats;
@@ -133,8 +138,9 @@ export function TracksList({ role }: TracksListProps) {
       const city = (track.city ?? '').toString();
       const matchesCity = cityFilter === 'all' || city === cityFilter;
 
-      const difficulty = (track.difficulty ?? '').toString();
-      const matchesDifficulty = difficultyFilter === 'all' || difficulty === difficultyFilter;
+      // The API sends lowercase codes ("medium"); the options are "Medium".
+      const difficulty = (track.difficulty ?? '').toString().toLowerCase();
+      const matchesDifficulty = difficultyFilter === 'all' || difficulty === difficultyFilter.toLowerCase();
 
       const trackId = getTrackId(track);
 
@@ -207,10 +213,10 @@ export function TracksList({ role }: TracksListProps) {
   };
 
   const getDifficultyColor = (difficulty: string) => {
-    switch (difficulty) {
-      case 'Easy': return '#10B981';
-      case 'Medium': return '#F59E0B';
-      case 'Hard': return '#EF4444';
+    switch ((difficulty ?? '').toString().toLowerCase()) {
+      case 'easy': return '#10B981';
+      case 'medium': return '#F59E0B';
+      case 'hard': return '#EF4444';
       default: return '#999';
     }
   };
