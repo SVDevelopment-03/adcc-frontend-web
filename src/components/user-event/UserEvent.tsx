@@ -153,9 +153,6 @@ margin-bottom:40px !important;}
         grid-template-columns: 1fr !important;
         gap: 34px !important;
       }
-      .event-card-image {
-        height: 220px !important;
-      }
       .event-card-meta {
         grid-template-columns: 1fr 1fr!important;
       }
@@ -232,9 +229,6 @@ margin-bottom:40px !important;}
       }
       .event-filter-bar {
         gap: 8px !important;
-      }
-      .event-card-image {
-        height: 200px !important;
       }
       .event-newsletter {
         height: auto !important;
@@ -669,8 +663,8 @@ function EventCard({ event }: { event: EventApiResponse }) {
         className="event-card-image adcc-image"
         style={{
           width: "100%",
-          height: 260,
-          borderRadius: 14,
+          aspectRatio: "16 / 9",
+          borderRadius: 8,
           overflow: "hidden",
           position: "relative",
           background: "#ddd",
@@ -680,7 +674,7 @@ function EventCard({ event }: { event: EventApiResponse }) {
           className="adcc-image__img"
           src={image}
           alt={event.title}
-          style={{ width: "100%", height: "100%", objectFit: "cover" }}
+          style={{ width: "100%", height: "100%", display: "block", objectFit: "cover" }}
         />
         {isEventClosed(event) && <EventClosedOverlay status={event.status} />}
         <ShareEventButton event={event} />

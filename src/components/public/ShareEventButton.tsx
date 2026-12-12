@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Link as LinkIcon, Mail, Share2, X } from 'lucide-react';
+import { Check, Image as ImageIcon, Link as LinkIcon, Mail, Share2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import * as DialogPrimitive from '@radix-ui/react-dialog@1.1.6';
@@ -29,12 +29,13 @@ interface ShareEventButtonProps {
 
 /**
  * Shares the event image + title, date, time and link (see utils/shareEvent).
- * Phones: the system share sheet. Desktop: a share window with WhatsApp,
- * Facebook, X, LinkedIn, email, copy image and copy text.
+ * Opens a share window on every device: WhatsApp, Facebook, X, LinkedIn,
+ * email and "Copy link". Phones also get "Share with image" (the system share
+ * sheet with the picture attached) - the system sheet itself has no
+ * "copy link" option once an image is attached.
  */
 export function ShareEventButton({ event, variant = 'overlay', className = '' }: ShareEventButtonProps) {
   const { t, i18n } = useTranslation();
-  const [busy, setBusy] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const imageUrl = getEventImageUrl(event);
   const lang = i18n.language === 'ar' ? 'ar' : 'en';
@@ -44,25 +45,11 @@ export function ShareEventButton({ event, variant = 'overlay', className = '' }:
     timeLabel: t('public.events.share.timeLabel'),
   };
 
-  const handleClick = async (e: React.MouseEvent) => {
+  const handleClick = (e: React.MouseEvent) => {
     // Never trigger the card's own navigation.
     e.preventDefault();
     e.stopPropagation();
-    if (busy) return;
-
-    if (!prefersNativeShare()) {
-      setDialogOpen(true);
-      return;
-    }
-
-    setBusy(true);
-    try {
-      const outcome = await shareEvent(event, lang, labels);
-      if (outcome === 'copied') toast.success(t('public.events.share.copied'));
-      if (outcome === 'failed') toast.error(t('public.events.share.failed'));
-    } finally {
-      setBusy(false);
-    }
+    setDialogOpen(true);
   };
 
   const warmUp = () => {
@@ -76,7 +63,6 @@ export function ShareEventButton({ event, variant = 'overlay', className = '' }:
     onPointerEnter: warmUp,
     onPointerDown: warmUp,
     onFocus: warmUp,
-    disabled: busy,
     'aria-label': label,
   };
 
@@ -133,6 +119,23 @@ function ShareEventDialog({
   const links = useMemo(() => getEventShareLinks(event, text), [event, text]);
   const imageUrl = getEventImageUrl(event);
   const imageCopySupported = !!imageUrl && canCopyImage();
+  // Phones/tablets: offer the system share sheet (attaches the picture) and
+  // skip the desktop "press Ctrl+V" image-copy step for WhatsApp.
+  const isTouch = prefersNativeShare();
+  const [nativeBusy, setNativeBusy] = useState(false);
+
+  const handleShareWithImage = async () => {
+    if (nativeBusy) return;
+    setNativeBusy(true);
+    try {
+      const outcome = await shareEvent(event, lang, labels);
+      if (outcome === 'shared') onOpenChange(false);
+      if (outcome === 'copied') toast.success(t('public.events.share.copied'));
+      if (outcome === 'failed') toast.error(t('public.events.share.failed'));
+    } finally {
+      setNativeBusy(false);
+    }
+  };
 
   // Start downloading the image as soon as the window opens, so copying it is instant.
   useEffect(() => {
@@ -149,6 +152,11 @@ function ShareEventDialog({
    * text filled in: the user just presses Ctrl+V (⌘V) in the chat.
    */
   const handleWhatsApp = async () => {
+    if (isTouch) {
+      // Opens the WhatsApp app with the message; the link shows the event image card.
+      openLink(links.whatsapp);
+      return;
+    }
     let imageCopied = false;
     if (imageCopySupported) {
       // Don't hold WhatsApp back for a slow image (the browser may block the
@@ -219,6 +227,17 @@ function ShareEventDialog({
           </p>
         </div>
 
+        {isTouch && (
+          <button
+            type="button"
+            onClick={handleShareWithImage}
+            disabled={nativeBusy}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#019839] px-4 py-3 text-[14px] font-semibold text-white transition-opacity disabled:opacity-60"
+          >
+            <ImageIcon className="h-4 w-4" /> {t('public.events.share.shareWithImage')}
+          </button>
+        )}
+
         <div className="grid grid-cols-5 gap-2">
           {options.map((option) => (
             <button
@@ -247,7 +266,7 @@ function ShareEventDialog({
           {linkCopied ? t('public.events.share.copied_short') : t('public.events.share.copyLink')}
         </button>
 
-        {imageCopySupported && (
+        {imageCopySupported && !isTouch && (
           <p className="text-start text-[12px] leading-snug text-black/50">{t('public.events.share.imageTip')}</p>
         )}
         </DialogPrimitive.Content>

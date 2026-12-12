@@ -475,7 +475,7 @@ function EventCard({ event }: { event: EventApiResponse }) {
 
   return (
     <div className="flex w-full flex-col">
-      <div className="relative h-[260px] w-full overflow-hidden rounded-[14px] bg-black/5">
+      <div className="relative aspect-[16/9] w-full overflow-hidden rounded-[8px] bg-black/5">
         <ShareEventButton event={event} />
         <img
           src={image}
