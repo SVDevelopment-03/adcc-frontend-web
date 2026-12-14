@@ -83,7 +83,7 @@ export default function LaffahRideRegistrationPage() {
   const intro = useContentSection("laffah", "intro");
 
   const [values, setValues] = useState<FormValues>(INITIAL);
-  const [errors, setErrors] = useState<FormErrors>({});
+  const [errorKeys, setErrors] = useState<FormErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const successRef = useRef<HTMLDivElement>(null);
@@ -95,44 +95,49 @@ export default function LaffahRideRegistrationPage() {
   }, [submitted]);
 
   const tf = (key: string) => t(`public.laffahRide.form.${key}`);
+  // Error *keys* live in state and are translated on render, so switching
+  // language re-translates any visible validation messages.
+  const errors = Object.fromEntries(
+    Object.entries(errorKeys).map(([field, key]) => [field, key ? tf(key) : key]),
+  ) as FormErrors;
 
   function validate(vals: FormValues): FormErrors {
     const e: FormErrors = {};
-    if (!vals.firstName.trim()) e.firstName = tf("errors.firstNameRequired");
-    if (!vals.lastName.trim()) e.lastName = tf("errors.lastNameRequired");
+    if (!vals.firstName.trim()) e.firstName = "errors.firstNameRequired";
+    if (!vals.lastName.trim()) e.lastName = "errors.lastNameRequired";
     if (!vals.dateOfBirth) {
-      e.dateOfBirth = tf("errors.dateOfBirthRequired");
+      e.dateOfBirth = "errors.dateOfBirthRequired";
     } else if (vals.dateOfBirth >= todayIso()) {
-      e.dateOfBirth = tf("errors.dateOfBirthInvalid");
+      e.dateOfBirth = "errors.dateOfBirthInvalid";
     }
     if (!vals.mobileNumber.trim()) {
-      e.mobileNumber = tf("errors.mobileRequired");
+      e.mobileNumber = "errors.mobileRequired";
     } else if (!normalizePhoneForCountry(vals.countryCode, vals.mobileNumber)) {
-      e.mobileNumber = tf("errors.mobileInvalid");
+      e.mobileNumber = "errors.mobileInvalid";
     }
     if (!vals.email.trim()) {
-      e.email = tf("errors.emailRequired");
+      e.email = "errors.emailRequired";
     } else if (!EMAIL_RE.test(vals.email.trim())) {
-      e.email = tf("errors.emailInvalid");
+      e.email = "errors.emailInvalid";
     }
-    if (!vals.gender) e.gender = tf("errors.genderRequired");
-    if (!vals.nationality.trim()) e.nationality = tf("errors.nationalityRequired");
-    if (!vals.city.trim()) e.city = tf("errors.cityRequired");
+    if (!vals.gender) e.gender = "errors.genderRequired";
+    if (!vals.nationality.trim()) e.nationality = "errors.nationalityRequired";
+    if (!vals.city.trim()) e.city = "errors.cityRequired";
     if (!vals.emergencyContactName.trim()) {
-      e.emergencyContactName = tf("errors.emergencyNameRequired");
+      e.emergencyContactName = "errors.emergencyNameRequired";
     }
     if (!vals.emergencyContactNumber.trim()) {
-      e.emergencyContactNumber = tf("errors.emergencyNumberRequired");
+      e.emergencyContactNumber = "errors.emergencyNumberRequired";
     } else if (!normalizePhoneForCountry(vals.emergencyCountryCode, vals.emergencyContactNumber)) {
-      e.emergencyContactNumber = tf("errors.mobileInvalid");
+      e.emergencyContactNumber = "errors.mobileInvalid";
     }
-    if (vals.raceLocations.length === 0) e.raceLocations = tf("errors.raceLocationsRequired");
+    if (vals.raceLocations.length === 0) e.raceLocations = "errors.raceLocationsRequired";
     return e;
   }
 
   function clearError(name: keyof FormValues) {
-    if (!errors[name]) return;
-    const nextErrors = { ...errors };
+    if (!errorKeys[name]) return;
+    const nextErrors = { ...errorKeys };
     delete nextErrors[name];
     setErrors(nextErrors);
   }

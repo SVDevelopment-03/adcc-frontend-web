@@ -773,7 +773,11 @@ function EventCard({ event }: { event: EventApiResponse }) {
                 height={14}
               />
             }
-            text={event.city || event.address || "—"}
+            text={
+              event.city
+                ? t(`data.locations.${event.city}`, { defaultValue: event.city })
+                : event.address || "—"
+            }
           />
           {trackName && (
             <Meta
@@ -1056,7 +1060,9 @@ function formatEventDate(value: string | undefined, fallback: string) {
   if (!value) return fallback;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return fallback;
-  return date.toLocaleDateString(i18n.language, {
+  // Arabic keeps Western digits ("10 ديسمبر 2026"), as in the approved bilingual copy.
+  const locale = i18n.language?.startsWith("ar") ? "ar-AE-u-nu-latn" : i18n.language;
+  return date.toLocaleDateString(locale, {
     month: "long",
     day: "numeric",
     year: "numeric",

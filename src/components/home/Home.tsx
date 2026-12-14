@@ -3036,6 +3036,24 @@ html[dir='rtl']  .store-featured-product-media{
     .journey-rider {
       inset-inline-start: calc(-86px - max(0px, (100vw - 1372px) / 2)) !important;
     }
+    /* Mirror image of the rider fix: the cards rail is meant to bleed off the
+       far edge of the screen, but the 1200px cap clipped it mid-card. Extend
+       the rail by the same offset so it runs to the real viewport edge (the
+       section's overflow:hidden trims it there). Only the rail is extended;
+       the text, button and arrows stay inside the centered row. */
+    .journey-cards {
+      margin-inline-end: calc(-86px - max(0px, (100vw - 1372px) / 2)) !important;
+    }
+    /* Keep the arrows aligned with the end of the extended rail, as they are
+       below 1920px. The controls are dir="ltr" (fixed arrow order), so use
+       physical sides: right in English, left in Arabic. */
+    .journey-scroll-controls {
+      margin-right: calc(-86px - max(0px, (100vw - 1372px) / 2)) !important;
+    }
+    html[dir='rtl'] .journey-scroll-controls {
+      margin-right: 0 !important;
+      margin-left: calc(-86px - max(0px, (100vw - 1372px) / 2)) !important;
+    }
     /* Cap the video/text column so it centers like the other sections. The
        rider deliberately stays out of this box (its containing block is
        still the full-width section, and the base rule's inset-inline-end:0
@@ -5260,13 +5278,13 @@ function Footer() {
 
     if (!normalizedEmail) {
       setEmailMessageType("error");
-      setEmailMessage(t("public.home.newsletter.emailRequired"));
+      setEmailMessage("public.home.newsletter.emailRequired");
       return;
     }
 
     if (!EMAIL_PATTERN.test(normalizedEmail)) {
       setEmailMessageType("error");
-      setEmailMessage(t("public.home.newsletter.emailInvalid"));
+      setEmailMessage("public.home.newsletter.emailInvalid");
       return;
     }
 
@@ -5276,13 +5294,13 @@ function Footer() {
       await subscribeToNewsletter(normalizedEmail);
       setEmail("");
       setEmailMessageType("success");
-      setEmailMessage(t("public.home.newsletter.thanks"));
+      setEmailMessage("public.home.newsletter.thanks");
     } catch (error) {
       setEmailMessageType("error");
       setEmailMessage(
         error instanceof Error
           ? error.message
-          : t("public.home.newsletter.subscribeError"),
+          : "public.home.newsletter.subscribeError",
       );
     } finally {
       setIsSubmittingEmail(false);
@@ -5369,7 +5387,7 @@ function Footer() {
                 marginTop: 8,
               }}
             >
-              {emailMessage}
+              {emailMessage.startsWith("public.") ? t(emailMessage) : emailMessage}
             </p>
           )}
         </div>

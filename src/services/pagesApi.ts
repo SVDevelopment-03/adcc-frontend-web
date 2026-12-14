@@ -48,7 +48,7 @@ export const DEFAULT_HOME_BANNER: HomeBannerContent = {
   videoPoster: '',
   titleLine1En: 'RIDE Your Future TODAY!',
   titleLine2En: 'Experience Abu Dhabi.',
-  titleLine1Ar: 'انطلق نحو مستقبلك اليوم!',
+  titleLine1Ar: 'انطلق اليوم نحو مستقبلك على عجلتين!',
   titleLine2Ar: 'عِش تجربة أبوظبي.',
 };
 

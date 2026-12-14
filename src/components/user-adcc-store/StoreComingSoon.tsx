@@ -24,23 +24,23 @@ export default function StoreComingSoon() {
     const value = email.trim().toLowerCase();
     if (!value) {
       setStatus("error");
-      setMessage(t("public.footer.emailRequired"));
+      setMessage("public.footer.emailRequired");
       return;
     }
     if (!EMAIL_RE.test(value)) {
       setStatus("error");
-      setMessage(t("public.footer.emailInvalid"));
+      setMessage("public.footer.emailInvalid");
       return;
     }
     setStatus("saving");
     try {
       await subscribeToNewsletter(value, "store-coming-soon");
       setStatus("done");
-      setMessage(t("public.store.comingSoon.notifyThanks"));
+      setMessage("public.store.comingSoon.notifyThanks");
       setEmail("");
     } catch (err) {
       setStatus("error");
-      setMessage(err instanceof Error && err.message ? err.message : t("public.footer.subscribeError"));
+      setMessage(err instanceof Error && err.message ? err.message : "public.footer.subscribeError");
     }
   };
 
@@ -86,7 +86,7 @@ export default function StoreComingSoon() {
           {status === "done" ? (
             <p className="mt-6 inline-flex items-center gap-2 text-[16px] font-medium">
               <CheckCircle2 className="h-5 w-5 text-[#7CE0A0]" aria-hidden />
-              {message}
+              {message.startsWith("public.") ? t(message) : message}
             </p>
           ) : (
             <form onSubmit={submit} noValidate className="mt-6 flex flex-col gap-3 sm:flex-row">
@@ -110,7 +110,7 @@ export default function StoreComingSoon() {
               </button>
             </form>
           )}
-          {status === "error" && <p className="mt-3 text-[14px] text-[#FFB4B4]">{message}</p>}
+          {status === "error" && <p className="mt-3 text-[14px] text-[#FFB4B4]">{message.startsWith("public.") ? t(message) : message}</p>}
         </div>
 
         <div className="mt-10 flex justify-center">

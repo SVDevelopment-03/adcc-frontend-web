@@ -435,13 +435,13 @@ function PublicFooter() {
 
     if (!normalizedEmail) {
       setEmailMessageType("error");
-      setEmailMessage(t("public.footer.emailRequired"));
+      setEmailMessage("public.footer.emailRequired");
       return;
     }
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
       setEmailMessageType("error");
-      setEmailMessage(t("public.footer.emailInvalid"));
+      setEmailMessage("public.footer.emailInvalid");
       return;
     }
 
@@ -451,13 +451,13 @@ function PublicFooter() {
       await subscribeToNewsletter(normalizedEmail, "public-footer");
       setEmail("");
       setEmailMessageType("success");
-      setEmailMessage(t("public.footer.thanks"));
+      setEmailMessage("public.footer.thanks");
     } catch (error) {
       setEmailMessageType("error");
       setEmailMessage(
         error instanceof Error
           ? error.message
-          : t("public.footer.subscribeError"),
+          : "public.footer.subscribeError",
       );
     } finally {
       setIsSubmittingEmail(false);
@@ -540,7 +540,7 @@ function PublicFooter() {
                     : "text-[#C12D32]"
                 }`}
               >
-                {emailMessage}
+                {emailMessage.startsWith("public.") ? t(emailMessage) : emailMessage}
               </p>
             )}
 

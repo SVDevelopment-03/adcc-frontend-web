@@ -568,6 +568,9 @@
         "emailRequired": "Email is required.",
         "emailInvalid": "Please enter a valid email address.",
         "phoneInvalid": "Please enter a valid phone number.",
+        "phoneRequired": "Phone number is required.",
+        "captchaRequired": "Please confirm you are not a robot.",
+        "captchaFailed": "reCAPTCHA verification failed. Please try again.",
         "messageRequired": "Message is required.",
         "privacyRequired": "You must agree to the privacy policy."
       }

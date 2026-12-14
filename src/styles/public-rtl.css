@@ -349,6 +349,13 @@ html[dir='rtl'] .home-about-stat-number {
   text-align: start;
 }
 
+/* About Us page stats: Arabic spells values out ("أكثر من 5 آلاف"), so the
+   46px number font (set inline) would overflow the two-column grid. */
+html[dir='rtl'] div.about-stat-number {
+  font-size: 26px !important;
+  line-height: 1.25 !important;
+}
+
 html[dir='rtl'] .home-about-rider img {
   object-position: left bottom;
   transform: rotate(0.6deg);

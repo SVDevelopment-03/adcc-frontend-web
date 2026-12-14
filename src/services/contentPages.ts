@@ -230,7 +230,7 @@ export const CONTENT_PAGES: ContentPageDef[] = [
           stats: [
             { ...fixed('value', '', ''), ...both('label', 'public.about.stats.activeMembers') },
             { ...fixed('value', '', ''), ...both('label', 'public.about.stats.eventsOrganized') },
-            { ...fixed('value', '20+', '20+'), ...both('label', 'public.about.stats.communityRides') },
+            { ...fixed('value', '20+', 'أكثر من 20'), ...both('label', 'public.about.stats.communityRides') },
             { ...fixed('value', '2017', '2017'), ...both('label', 'public.about.stats.established') },
           ],
           ...both('body', 'public.about.stats.body'),

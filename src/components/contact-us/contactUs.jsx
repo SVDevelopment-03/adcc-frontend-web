@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Mail, Phone, MapPin } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -7,6 +7,7 @@ import { ContentPageHero } from "../public/contentHelpers";
 import api from "../../services/api";
 import { COUNTRY_CODES, DEFAULT_COUNTRY_CODE } from "../../constants/countryCodes";
 import { AnimatedButton } from "../ui/AnimatedButton";
+import { RecaptchaCheckbox } from "../public/RecaptchaCheckbox";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^[0-9\s\-+()]{6,20}$/;
@@ -34,13 +35,33 @@ const FontLoader = () => (
 );
 
 export default function ContactUsPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const intro = useContentSection("contact", "intro");
   const details = useContentSection("contact", "details");
 
   const [values, setValues] = useState(INITIAL);
-  const [errors, setErrors] = useState({});
+  // Error *keys* live in state and are translated on render, so switching
+  // language re-translates any visible validation messages.
+  const [errorKeys, setErrors] = useState({});
+  const errors = Object.fromEntries(
+    Object.entries(errorKeys).map(([field, key]) => [field, t(key)]),
+  );
   const [submitting, setSubmitting] = useState(false);
+  const [recaptchaToken, setRecaptchaToken] = useState(null);
+  const recaptchaRef = useRef(null);
+  const recaptchaLang = i18n.language?.startsWith("ar") ? "ar" : "en";
+
+  function handleRecaptchaChange(token) {
+    setRecaptchaToken(token);
+    if (token) {
+      setErrors((prev) => {
+        if (!prev.captcha) return prev;
+        const next = { ...prev };
+        delete next.captcha;
+        return next;
+      });
+    }
+  }
 
   const email = details.value("email");
   const phone = details.value("phone");
@@ -68,16 +89,19 @@ export default function ContactUsPage() {
 
   function validate(vals) {
     const e = {};
-    if (!vals.firstName.trim()) e.firstName = t("public.contact.form.errors.firstNameRequired");
+    if (!vals.firstName.trim()) e.firstName = "public.contact.form.errors.firstNameRequired";
     if (!vals.email.trim()) {
-      e.email = t("public.contact.form.errors.emailRequired");
+      e.email = "public.contact.form.errors.emailRequired";
     } else if (!EMAIL_RE.test(vals.email.trim())) {
-      e.email = t("public.contact.form.errors.emailInvalid");
+      e.email = "public.contact.form.errors.emailInvalid";
     }
-    if (vals.phone.trim() && !PHONE_RE.test(vals.phone.trim())) {
-      e.phone = t("public.contact.form.errors.phoneInvalid");
+    if (!vals.phone.trim()) {
+      e.phone = "public.contact.form.errors.phoneRequired";
+    } else if (!PHONE_RE.test(vals.phone.trim())) {
+      e.phone = "public.contact.form.errors.phoneInvalid";
     }
-    if (!vals.message.trim()) e.message = t("public.contact.form.errors.messageRequired");
+    if (!vals.message.trim()) e.message = "public.contact.form.errors.messageRequired";
+    if (!recaptchaToken) e.captcha = "public.contact.form.errors.captchaRequired";
     return e;
   }
 
@@ -85,8 +109,8 @@ export default function ContactUsPage() {
     const { name, value, type, checked } = e.target;
     const next = { ...values, [name]: type === "checkbox" ? checked : value };
     setValues(next);
-    if (errors[name]) {
-      const nextErrors = { ...errors };
+    if (errorKeys[name]) {
+      const nextErrors = { ...errorKeys };
       delete nextErrors[name];
       setErrors(nextErrors);
     }
@@ -104,15 +128,23 @@ export default function ContactUsPage() {
       await api.post("/v1/contact", {
         firstName: values.firstName.trim(),
         email: values.email.trim().toLowerCase(),
-        phone: values.phone.trim() ? `${values.countryCode} ${values.phone.trim()}` : undefined,
+        phone: `${values.countryCode} ${values.phone.trim()}`,
         message: values.message.trim(),
+        recaptchaToken,
       });
       toast.success(t("public.contact.form.successMessage"));
       setValues(INITIAL);
       setErrors({});
-    } catch {
-      toast.error(t("public.contact.form.errorMessage"));
+    } catch (err) {
+      const serverMessage = String(err?.response?.data?.message || "");
+      if (/recaptcha/i.test(serverMessage)) {
+        setErrors((prev) => ({ ...prev, captcha: "public.contact.form.errors.captchaFailed" }));
+      } else {
+        toast.error(t("public.contact.form.errorMessage"));
+      }
     } finally {
+      // A token can be verified only once, so every attempt needs a fresh tick.
+      recaptchaRef.current?.reset();
       setSubmitting(false);
     }
   }
@@ -255,6 +287,15 @@ export default function ContactUsPage() {
                   />
                   {errors.message && <p className="mt-1 text-[12px] text-red-500">{errors.message}</p>}
                 </label>
+
+                <div>
+                  <RecaptchaCheckbox
+                    ref={recaptchaRef}
+                    lang={recaptchaLang}
+                    onChange={handleRecaptchaChange}
+                  />
+                  {errors.captcha && <p className="mt-1 text-[12px] text-red-500">{errors.captcha}</p>}
+                </div>
 
                 <AnimatedButton
                   type="submit"

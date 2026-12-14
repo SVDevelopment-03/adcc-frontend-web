@@ -698,6 +698,8 @@ function Hero() {
 // ─── STATS + INTRO ────────────────────────────────────────────────────────────
 function StatsSection() {
   const section = useContentSection("about", "intro");
+  const { i18n } = useTranslation();
+  const isArabic = i18n.language?.startsWith("ar") ?? false;
   const titleWords = toWords(section.pick("title"));
   const buttonLabel = section.pick("buttonLabel");
   const [activeMembers, setActiveMembers] = useState<number | null>(null);
@@ -723,8 +725,8 @@ function StatsSection() {
 
   // An empty number on the first two stats shows the live counts.
   const liveValues = [
-    formatPublicStat(activeMembers, "5K+"),
-    formatPublicStat(organizedEvents, "100+"),
+    formatPublicStat(activeMembers, 5000, isArabic),
+    formatPublicStat(organizedEvents, 100, isArabic),
   ];
   const stats = section.list("stats").map((item, index) => ({
     val: section.pickItem(item, "value") || liveValues[index] || "",
@@ -840,16 +842,21 @@ function StatsSection() {
   );
 }
 
-function formatPublicStat(value: number | null, fallback: string) {
-  if (value === null) return fallback;
-  if (value >= 1000) {
-    const formatted =
-      value >= 10000
-        ? Math.round(value / 1000)
-        : Number((value / 1000).toFixed(1));
-    return `${formatted}K+`;
+/**
+ * "5K+" / "100+" in English; Arabic spells it out per the approved bilingual
+ * copy: "أكثر من 5 آلاف" / "أكثر من 15 ألف" / "أكثر من 100".
+ */
+function formatPublicStat(value: number | null, fallback: number, isArabic: boolean) {
+  const n = value ?? fallback;
+  if (n >= 1000) {
+    const thousands =
+      n >= 10000 ? Math.round(n / 1000) : Number((n / 1000).toFixed(1));
+    if (!isArabic) return `${thousands}K+`;
+    // Whole numbers 3–10 take the plural "آلاف"; everything else "ألف".
+    const unit = Number.isInteger(thousands) && thousands >= 3 && thousands <= 10 ? "آلاف" : "ألف";
+    return `أكثر من ${thousands} ${unit}`;
   }
-  return `${value}+`;
+  return isArabic ? `أكثر من ${n}` : `${n}+`;
 }
 
 // ─── MISSION / VISION + JOURNEY CARD ─────────────────────────────────────────
