@@ -5,7 +5,13 @@ import { PublicPageHero, useWordList } from "../public/publicPageHelpers";
 import { normalizePhoneForCountry } from "../../utils/phone";
 import { DEFAULT_COUNTRY_CODE } from "../../constants/countryCodes";
 import { NATIONALITY_COUNTRIES } from "../../constants/nationalities";
-import { isEventClosed, isEventFull } from "../../utils/eventStatus";
+import {
+  isEventCancelled,
+  isEventClosed,
+  isEventDatePast,
+  isEventFull,
+  isEventPostponed,
+} from "../../utils/eventStatus";
 import {
   EVENT_LEAD_CITIES,
   submitEventLead,
@@ -99,6 +105,38 @@ export default function InternalEventRegistration({
   const heroBreadcrumb = [homeLabel, "/", event.title];
   const eventId = event._id || event.id || event.slug || "";
   const closed = isEventClosed(event);
+  // Why registration is unavailable: cancelled, postponed, or over (completed / closed / past date)
+  const closedReason = isEventCancelled(event)
+    ? {
+        title: t("public.events.detail.register.eventCancelledTitle", "Event cancelled"),
+        message: t(
+          "public.events.detail.register.eventCancelledMessage",
+          "This event has been cancelled, so registration is closed.",
+        ),
+      }
+    : isEventPostponed(event)
+      ? {
+          title: t("public.events.detail.register.eventPostponedTitle", "Event postponed"),
+          message: t(
+            "public.events.detail.register.eventPostponedMessage",
+            "This event has been postponed. Registration will reopen once a new date is announced.",
+          ),
+        }
+      : event.status === "Completed" || isEventDatePast(event)
+        ? {
+            title: t("public.events.detail.register.eventCompleted", "Event completed"),
+            message: t(
+              "public.events.detail.register.eventCompletedMessage",
+              "This event has already taken place, so registration is closed.",
+            ),
+          }
+        : {
+            title: t("public.events.detail.register.registrationClosed", "Registration closed"),
+            message: t(
+              "public.events.detail.register.registrationClosedMessage",
+              "Registration for this event is closed.",
+            ),
+          };
   // Full when the page loaded, or the backend refused a submission because the last place went
   const [fullOnSubmit, setFullOnSubmit] = useState(false);
   const full = !closed && (fullOnSubmit || isEventFull(event));
@@ -261,7 +299,14 @@ export default function InternalEventRegistration({
         classPrefix="contact-page"
       />
 
-      <section className="mx-auto max-w-[900px] px-10 pt-6 pb-14 max-md:px-5 max-md:pt-4 max-md:pb-8 max-sm:px-4 max-sm:pt-3 max-sm:pb-6">
+      <section
+        className={`mx-auto max-w-[900px] px-10 max-md:px-5 max-sm:px-4 ${
+          // A closed event shows only its message box: equal space above and below it
+          closed ? "py-14 max-md:py-8 max-sm:py-6" : "pt-6 pb-14 max-md:pt-4 max-md:pb-8 max-sm:pt-3 max-sm:pb-6"
+        }`}
+      >
+        {/* The intro is for the form: a closed event shows only why it can't be joined */}
+        {!closed && (
         <div className="text-center">
           <h2 className="contact-intro-title text-[60px] leading-none uppercase max-md:text-[44px] max-sm:text-[36px]">
             {t("public.events.detail.internal.introTitle", {
@@ -273,12 +318,15 @@ export default function InternalEventRegistration({
             <p className="mt-3 text-[24px] max-md:text-[18px]">{event.description}</p>
           )}
         </div>
+        )}
 
         {closed ? (
-          <div className="mt-10 rounded-[15px] border border-black/20 p-8 text-center max-md:mt-6">
-            <h3 className="text-[28px] uppercase">
-              {t("public.events.detail.register.registrationClosed", "Registration closed")}
-            </h3>
+          <div className="rounded-[15px] border border-black/20 p-8 text-center max-md:p-6">
+            <h3 className="text-[28px] uppercase max-md:text-[22px]">{closedReason.title}</h3>
+            <p className="mt-3 text-[16px] text-black/70">{closedReason.message}</p>
+            <AnimatedButton to="/events" className="mx-auto mt-6 w-fit">
+              {t("public.events.detail.register.browseEvents", "Browse upcoming events")}
+            </AnimatedButton>
           </div>
         ) : full && !submitted ? (
           <div className="mt-10 rounded-[15px] border border-black/20 p-8 text-center max-md:mt-6">

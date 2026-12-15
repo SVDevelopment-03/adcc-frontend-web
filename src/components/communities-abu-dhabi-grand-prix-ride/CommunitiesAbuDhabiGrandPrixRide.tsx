@@ -1128,10 +1128,8 @@ export function InternalEventRegisterPage() {
     };
   }, [eventId, i18n.language]);
 
-  // Closed events take no registrations and have no detail page: back to the list
-  if (event && isEventClosed(event)) {
-    return <Navigate to="/events" replace />;
-  }
+  // Closed / completed / cancelled / postponed events still open this page, but
+  // InternalEventRegistration shows why registration is unavailable instead of the form.
 
   if (event && !event.isInternal) {
     return <Navigate to={`/events/${encodeURIComponent(eventId)}`} replace />;
