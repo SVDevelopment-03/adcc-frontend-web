@@ -421,20 +421,12 @@ const FontLoader = () => (
       .grand-prix-hero { height: 100vh !important; min-height: 460px !important; }
     }
 
-    /* Event banner title: smaller than the shared public hero size (34px
-       mobile / 48px desktop in index.css), in both languages. */
-    section.grand-prix-hero.public-hero-bleed h1.grand-prix-hero-title.grand-prix-bebas {
-      font-size: 26px !important;
-      line-height: 1.1 !important;
-    }
-    @media (min-width: 651px) {
+    /* Event banner title on mobile: smaller than the shared public hero
+       size (34px in index.css). Tablet/desktop keep the shared sizes. */
+    @media (max-width: 650px) {
       section.grand-prix-hero.public-hero-bleed h1.grand-prix-hero-title.grand-prix-bebas {
-        font-size: 34px !important;
-      }
-    }
-    @media (min-width: 1024px) {
-      section.grand-prix-hero.public-hero-bleed h1.grand-prix-hero-title.grand-prix-bebas {
-        font-size: 40px !important;
+        font-size: 26px !important;
+        line-height: 1.1 !important;
       }
     }
 
@@ -509,7 +501,7 @@ function HeroSection({ event }: { event: GrandPrixEvent }) {
           {tags.map((tag) => (
             <span
               key={tag}
-              className="rounded-full bg-white/30 px-3 py-1 text-[12px] font-medium leading-[1.4] text-white backdrop-blur sm:px-4 sm:py-1.5 sm:text-[14px]"
+              className="rounded-full bg-white/30 px-3 py-1 text-[12px] font-medium leading-[1.4] text-white backdrop-blur sm:px-5 sm:py-2 sm:text-[16px] sm:leading-normal"
             >
               {tag}
             </span>
@@ -725,22 +717,22 @@ function StatsStrip({
               <StatCardShell
                 key={label}
                 href={href}
-                className="flex h-[196px] min-w-0 flex-col overflow-hidden rounded-[10px] bg-[#435974] p-4 text-white xl:p-5"
+                className="flex h-[236px] min-w-0 flex-col overflow-hidden rounded-[10px] bg-[#435974] p-4 text-white xl:p-5"
               >
-                <span className="flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-full bg-white text-[#019839]">
-                  <Icon className="h-[20px] w-[20px]" />
+                <span className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-full bg-white text-[#019839]">
+                  <Icon className="h-[25px] w-[25px]" />
                 </span>
                 {/* Track names and time ranges can be long: wrap up to three
                     lines at a smaller size instead of running off the card. */}
                 <h3
                   title={title}
                   className={`grand-prix-bebas mt-auto line-clamp-3 break-words uppercase leading-tight ${
-                    title.length > 12 ? "text-[17px]" : "text-[20px]"
+                    title.length > 12 ? "text-[19px]" : "text-[24px]"
                   }`}
                 >
                   {title}
                 </h3>
-                <p className="mt-1 text-[14px] leading-5 text-white/60">
+                <p className="mt-1 text-[16px] leading-5 text-white/60">
                   {label}
                 </p>
               </StatCardShell>
