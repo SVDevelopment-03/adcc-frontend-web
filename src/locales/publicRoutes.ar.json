@@ -197,7 +197,12 @@
         "status": {
           "upcoming": "قادمة",
           "ongoing": "جارٍ",
-          "completed": "مكتملة"
+          "completed": "مكتملة",
+          "open": "مفتوح",
+          "full": "مكتمل العدد",
+          "postponed": "مؤجل",
+          "cancelled": "ملغى",
+          "closed": "مغلق"
         }
       },
       "card": {

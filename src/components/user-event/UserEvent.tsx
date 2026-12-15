@@ -28,6 +28,7 @@ import { useEventCategories } from "../../hooks/useLookups";
 import { ShareEventButton } from "../public/ShareEventButton";
 import { EventClosedOverlay } from "../ui/EventClosedOverlay";
 import { isEventClosed } from "../../utils/eventStatus";
+import { EventStatusBadge } from "../ui/EventStatusBadge";
 
 const FontLoader = () => (
   <style>{`
@@ -163,16 +164,16 @@ margin-bottom:40px !important;}
         width: auto !important;
         font-size:16px !important;
       }
-      .event-pagination {
-        gap: 8px !important;
-        padding: 36px 0 48px !important;
+      .event-page .event-pagination {
+        gap: 4px !important;
+        padding-block: 28px 40px !important;
         flex-wrap: wrap !important;
       }
-      .event-pagination button {
-        width: 40px !important;
-        height: 40px !important;
-        min-width: 40px !important;
-        font-size: 16px !important;
+      .event-page .event-pagination button {
+        width: 34px !important;
+        height: 34px !important;
+        min-width: 34px !important;
+        font-size: 14px !important;
       }
       .event-cta {
         height: auto !important;
@@ -395,17 +396,21 @@ function FilterBar({
         key: "status",
         options: [
           { value: ALL_FILTER_VALUE, label: t("public.common.filters.status") },
+          { value: "Open", label: t("public.events.listing.filters.status.open") },
+          { value: "Full", label: t("public.events.listing.filters.status.full") },
           {
-            value: "Upcoming",
-            label: t("public.events.listing.filters.status.upcoming"),
+            value: "Postponed",
+            label: t("public.events.listing.filters.status.postponed"),
           },
           {
-            value: "Ongoing",
-            label: t("public.events.listing.filters.status.ongoing"),
+            value: "Cancelled",
+            label: t("public.events.listing.filters.status.cancelled"),
           },
           {
+            // "Completed" on the API = every event that is over (Closed,
+            // Completed, or past its date), which is what "Closed" shows.
             value: "Completed",
-            label: t("public.events.listing.filters.status.completed"),
+            label: t("public.events.listing.filters.status.closed"),
           },
         ],
       },
@@ -687,11 +692,13 @@ function EventCard({ event }: { event: EventApiResponse }) {
             background: "rgba(0,0,0,0.4)",
             backdropFilter: "blur(15px)",
             borderRadius: 30,
-            padding: "9px 18px",
+            padding: "5px 12px",
             color: "#fff",
-            fontFamily: "'Bebas Kai',sans-serif",
-            fontSize: 15,
-            fontWeight: 500,
+            fontSize: 12,
+            fontWeight: 600,
+            lineHeight: 1.4,
+            letterSpacing: 0.4,
+            textTransform: "uppercase",
           }}
         >
           {tag}
@@ -699,12 +706,15 @@ function EventCard({ event }: { event: EventApiResponse }) {
       </div>
 
       <div style={{ paddingTop: 20 }}>
-        <h3
-          className="bebas event-card-title"
-          style={{ fontSize: 24, marginBottom: 14, letterSpacing: 0.5 }}
-        >
-          {event.title}
-        </h3>
+        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, marginBottom: 14 }}>
+          <h3
+            className="bebas event-card-title"
+            style={{ fontSize: 24, margin: 0, letterSpacing: 0.5, flex: 1, minWidth: 0 }}
+          >
+            {event.title}
+          </h3>
+          <EventStatusBadge event={event} style={{ flexShrink: 0, marginTop: 2 }} />
+        </div>
 
         <div
           className="event-card-meta"
@@ -996,14 +1006,14 @@ function Pagination({
             key={i}
             onClick={() => !isDots && setPage(p)}
             style={{
-              width: isDots ? "auto" : 47,
-              height: isDots ? "auto" : 47,
-              minWidth: isDots ? 0 : 47,
+              width: isDots ? "auto" : 38,
+              height: isDots ? "auto" : 38,
+              minWidth: isDots ? 0 : 38,
               borderRadius: "50%",
               border: "none",
               background: isActive ? "#019839" : "transparent",
               color: isActive ? "#fff" : "#019839",
-              fontSize: 18,
+              fontSize: 15,
               fontWeight: 500,
               cursor: isDots ? "default" : "pointer",
               fontFamily: "'Bebas Kai',sans-serif",
@@ -1021,14 +1031,14 @@ function Pagination({
       <button
         onClick={() => setPage((p) => Math.min(p + 1, total))}
         style={{
-          width: 47,
-          height: 47,
+          width: 38,
+          height: 38,
           borderRadius: "50%",
           border: "none",
           background: "#019839",
           color: "#fff",
           cursor: "pointer",
-          fontSize: 20,
+          fontSize: 18,
           display: "flex",
           alignItems: "center",
           justifyContent: "center",

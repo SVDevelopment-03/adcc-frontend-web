@@ -223,7 +223,12 @@
         "status": {
           "upcoming": "Upcoming",
           "ongoing": "Ongoing",
-          "completed": "Completed"
+          "completed": "Completed",
+          "open": "Open",
+          "full": "Full",
+          "postponed": "Postponed",
+          "cancelled": "Cancelled",
+          "closed": "Closed"
         }
       },
       "card": {

@@ -126,7 +126,7 @@
 }
 
 .event-page .event-filter-bar {
-  padding-block: 0 24px !important;
+  padding-block: 0 12px !important;
   padding-inline: 82px !important;
   gap: 10px !important;
 }
@@ -141,9 +141,9 @@
 }
 
 .event-page .event-pagination {
-  padding-block: 48px 64px !important;
+  padding-block: 36px 52px !important;
   padding-inline: 0 !important;
-  gap: 16px !important;
+  gap: 6px !important;
 }
 
 .event-page .event-card-meta {

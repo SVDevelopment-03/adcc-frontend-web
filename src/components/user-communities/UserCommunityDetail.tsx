@@ -23,6 +23,7 @@ import { AnimatedButton } from "../ui/AnimatedButton";
 import i18n from "../../i18n";
 import { EventClosedOverlay } from "../ui/EventClosedOverlay";
 import { isEventClosed } from "../../utils/eventStatus";
+import { EventStatusBadge } from "../ui/EventStatusBadge";
 import { ShareEventButton } from "../public/ShareEventButton";
 
 type CommunityTrack = {
@@ -628,11 +629,14 @@ function EventCard({ event }: { event: EventApiResponse }) {
         <img src={image} alt={event.title} className="h-full w-full object-cover" />
         <ShareEventButton event={event} className="sm:left-6 sm:top-6" />
         {isEventClosed(event) && <EventClosedOverlay status={event.status} />}
-        <span className="absolute right-4 top-4 z-[2] rounded-full bg-black/40 px-4 py-2 text-[13px] text-white sm:right-6 sm:top-6 sm:px-6 sm:text-[16px]">
+        <span className="absolute right-4 top-4 z-[2] rounded-full bg-black/40 px-3 py-[5px] text-[12px] font-semibold uppercase leading-[1.4] tracking-[0.4px] text-white backdrop-blur-[15px] sm:right-6 sm:top-6">
           {event.category || t("public.common.eventFallback")}
         </span>
       </div>
-      <h3 className="event-card-title mt-5 text-[22px] font-black uppercase sm:mt-6 sm:text-[26px]">{event.title}</h3>
+      <div className="mt-5 sm:mt-6" style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
+        <h3 className="event-card-title text-[22px] font-black uppercase sm:text-[26px]" style={{ margin: 0, flex: 1, minWidth: 0 }}>{event.title}</h3>
+        <EventStatusBadge event={event} style={{ flexShrink: 0, marginTop: 2 }} />
+      </div>
       <div className="mt-4 grid grid-cols-1 gap-y-3 text-[16px] text-black/70 sm:mt-5 sm:grid-cols-2 sm:text-[18px]">
         <p className="flex gap-2">
           <CalendarDays size={20} /> {formatDate(event.eventDate, t("public.common.dateTBA"))}

@@ -35,13 +35,14 @@ export function EventClosedOverlay({ size = 'md', label, status }: EventClosedOv
       <span
         style={{
           transform: 'rotate(-12deg)',
-          border: `${small ? 2 : 3}px solid rgba(255, 255, 255, 0.9)`,
-          borderRadius: small ? 6 : 10,
-          padding: small ? '3px 8px' : '6px 18px',
+          border: `${small ? 2 : 2.5}px solid rgba(255, 255, 255, 0.9)`,
+          borderRadius: small ? 6 : 8,
+          // Scales with the screen: compact on phones, a little larger on desktop.
+          padding: small ? '3px 8px' : 'clamp(3px, 0.8vw, 5px) clamp(10px, 2.4vw, 14px)',
           color: 'rgba(255, 255, 255, 0.95)',
-          fontSize: small ? 11 : 20,
+          fontSize: small ? 11 : 'clamp(12px, 3.4vw, 16px)',
           fontWeight: 800,
-          letterSpacing: small ? 1 : 3,
+          letterSpacing: small ? 1 : 'clamp(1px, 0.4vw, 2px)',
           textTransform: 'uppercase',
           whiteSpace: 'nowrap',
           textShadow: '0 1px 4px rgba(0, 0, 0, 0.5)',

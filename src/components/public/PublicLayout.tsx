@@ -373,7 +373,7 @@ function PublicHeader() {
 }
 
 function StoreButton({ type }: { type: "google" | "apple" }) {
-  return <AppStoreButton type={type} />;
+  return <AppStoreButton type={type} compact />;
 }
 
 /**
@@ -469,7 +469,7 @@ function PublicFooter() {
       {cta.visible && (
         <section
           id="start-your-ride"
-          className="public-footer-cta relative flex min-h-[360px] items-center justify-center overflow-hidden bg-cover bg-center px-4 py-12 text-center text-white sm:min-h-[430px] sm:px-6 sm:py-16 lg:min-h-[502px]"
+          className="public-footer-cta relative flex min-h-[260px] items-center justify-center overflow-hidden bg-cover bg-center px-4 py-10 text-center text-white sm:min-h-[340px] sm:px-6 sm:py-12 lg:min-h-[400px]"
           style={{
             backgroundColor: "#435974",
             backgroundImage: ctaBackground
@@ -480,13 +480,13 @@ function PublicFooter() {
           <div className="relative z-10 w-full max-w-[760px]">
             {/* font-normal: the heading renders in Bebas Kai, which only ships
                 a 400 weight, so font-black made the browser fake a heavy bold. */}
-            <h2 className="text-[36px] font-normal uppercase leading-none tracking-wide sm:text-[44px] md:text-[56px] lg:text-[64px]">
+            <h2 className="text-[28px] font-normal uppercase leading-none tracking-wide sm:text-[36px] md:text-[46px] lg:text-[54px]">
               {cta.pick("title")}
             </h2>
-            <p className="mt-5! text-[16px] leading-6 sm:mt-7! sm:text-[18px] md:text-[22px]">
+            <p className="mt-3! text-[14px] leading-[1.45] sm:mt-4! sm:text-[16px] md:text-[18px]">
               {cta.pick("subtitle")}
             </p>
-            <div className="mt-6! mb-6! flex flex-row flex-wrap items-center justify-center gap-3 sm:mt-7! sm:mb-8! sm:gap-4">
+            <div className="mt-5! mb-0! flex flex-row flex-wrap items-center justify-center gap-2.5 sm:mt-6! sm:gap-3">
               <StoreButton type="google" />
               <StoreButton type="apple" />
             </div>

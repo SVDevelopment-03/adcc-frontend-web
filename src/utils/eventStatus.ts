@@ -62,6 +62,25 @@ export const isEventClosed = (event: EventLike): boolean => {
   return isEventDatePast(event);
 };
 
+/** The status shown on event cards and offered in the events filter. */
+export type EventDisplayStatus = 'Open' | 'Full' | 'Postponed' | 'Cancelled' | 'Closed';
+
+/**
+ * Cancelled / Postponed as set by the admin; Closed once the event is over
+ * (its day has passed, or it is marked Closed/Completed/Archived); Full when
+ * every place is taken; otherwise Open.
+ */
+export const getEventDisplayStatus = (event: EventLike & {
+  maxParticipants?: number | null;
+  currentParticipants?: number | null;
+}): EventDisplayStatus => {
+  if (isEventCancelled(event)) return 'Cancelled';
+  if (isEventPostponed(event)) return 'Postponed';
+  if (isEventClosed(event)) return 'Closed';
+  if (isEventFull(event)) return 'Full';
+  return 'Open';
+};
+
 /**
  * Open events first (soonest first), closed events last (most recently ended
  * first); a cancelled event is ordered by its date only. Mirrors the ordering of GET /v1/events.

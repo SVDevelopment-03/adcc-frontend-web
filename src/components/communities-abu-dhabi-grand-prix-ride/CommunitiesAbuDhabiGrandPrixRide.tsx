@@ -398,6 +398,11 @@ const FontLoader = () => (
     .public-layout-content > div.grand-prix-page > section.grand-prix-section {
       display: block !important;
     }
+    /* No gap under the facilities band: it runs straight into the next
+       section (overrides the mobile 30px margin in styles/fonts.css). */
+    section.grand-prix-section.grand-prix-facilities {
+      margin-bottom: 0 !important;
+    }
 
     /* Facility scrollbar */
     .facility-scroll::-webkit-scrollbar { display: none; }
@@ -414,6 +419,23 @@ const FontLoader = () => (
     }
     @media (min-width: 641px) and (max-width: 1023px) {
       .grand-prix-hero { height: 100vh !important; min-height: 460px !important; }
+    }
+
+    /* Event banner title: smaller than the shared public hero size (34px
+       mobile / 48px desktop in index.css), in both languages. */
+    section.grand-prix-hero.public-hero-bleed h1.grand-prix-hero-title.grand-prix-bebas {
+      font-size: 26px !important;
+      line-height: 1.1 !important;
+    }
+    @media (min-width: 651px) {
+      section.grand-prix-hero.public-hero-bleed h1.grand-prix-hero-title.grand-prix-bebas {
+        font-size: 34px !important;
+      }
+    }
+    @media (min-width: 1024px) {
+      section.grand-prix-hero.public-hero-bleed h1.grand-prix-hero-title.grand-prix-bebas {
+        font-size: 40px !important;
+      }
     }
 
     /* RTL: the Arabic fallback for 'Bebas Kai' runs visually larger than the
@@ -483,11 +505,11 @@ function HeroSection({ event }: { event: GrandPrixEvent }) {
       />
       <div className="absolute inset-0 bg-black/40" />
       <div className="public-hero-content-pos">
-        <div className="mb-3 flex flex-wrap gap-2">
+        <div className="mb-2 flex flex-wrap gap-1.5 sm:mb-3 sm:gap-2">
           {tags.map((tag) => (
             <span
               key={tag}
-              className="rounded-full bg-white/30 px-5 py-2 text-[14px] font-medium text-white backdrop-blur sm:text-[16px]"
+              className="rounded-full bg-white/30 px-3 py-1 text-[12px] font-medium leading-[1.4] text-white backdrop-blur sm:px-4 sm:py-1.5 sm:text-[14px]"
             >
               {tag}
             </span>
@@ -509,11 +531,11 @@ function AboutSection({ event }: { event: GrandPrixEvent }) {
   const registrationLink = event.registrationLink?.trim();
 
   return (
-    <section className="grand-prix-section px-4 pt-[103px] max-md:pt-14 max-sm:pt-10 text-center">
+    <section className="grand-prix-section px-4 pt-14 max-md:pt-10 max-sm:pt-8 text-center">
       <h2 className="grand-prix-bebas text-[28px] uppercase leading-tight sm:text-[38px] md:text-[48px] lg:text-[60px]">
         {t("public.events.detail.aboutHeading")}
       </h2>
-      <p className="mx-auto mt-4 max-w-[851px] text-[14px] font-normal leading-relaxed text-black sm:text-[17px] md:text-[20px] lg:text-[24px]">
+      <p className="mx-auto mt-4 max-w-[min(1200px,100%)] text-[14px] font-normal leading-relaxed text-black sm:text-[17px] md:text-[20px] lg:text-[24px]">
         {event.description}
       </p>
       {/* No joining once the event is over. Internal events register on the
@@ -672,15 +694,15 @@ function StatsStrip({
               <StatCardShell
                 key={label}
                 href={href}
-                className="relative overflow-hidden break-words rounded-[14px] bg-[#435974] p-4 text-white sm:p-5"
+                className="relative overflow-hidden break-words rounded-[14px] bg-[#435974] p-3.5 text-white sm:p-4"
               >
-                <span className="flex h-[42px] w-[42px] items-center justify-center rounded-full bg-white text-[#019839] sm:h-[50px] sm:w-[50px]">
-                  <Icon className="h-[20px] w-[20px] sm:h-[25px] sm:w-[25px]" />
+                <span className="flex h-[32px] w-[32px] items-center justify-center rounded-full bg-white text-[#019839] sm:h-[38px] sm:w-[38px]">
+                  <Icon className="h-[16px] w-[16px] sm:h-[19px] sm:w-[19px]" />
                 </span>
-                <h3 className="grand-prix-bebas mt-4 text-[20px] uppercase leading-tight sm:mt-8 sm:text-[26px]">
+                <h3 className="grand-prix-bebas mt-3 text-[16px] uppercase leading-tight sm:mt-5 sm:text-[20px]">
                   {title}
                 </h3>
-                <p className="mt-1 text-[13px] leading-5 text-white/60 sm:text-[16px]">
+                <p className="mt-0.5 text-[12px] leading-4 text-white/60 sm:text-[13px]">
                   {label}
                 </p>
               </StatCardShell>
@@ -703,22 +725,22 @@ function StatsStrip({
               <StatCardShell
                 key={label}
                 href={href}
-                className="flex h-[236px] min-w-0 flex-col overflow-hidden rounded-[10px] bg-[#435974] p-4 text-white xl:p-5"
+                className="flex h-[196px] min-w-0 flex-col overflow-hidden rounded-[10px] bg-[#435974] p-4 text-white xl:p-5"
               >
-                <span className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-full bg-white text-[#019839]">
-                  <Icon className="h-[25px] w-[25px]" />
+                <span className="flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-full bg-white text-[#019839]">
+                  <Icon className="h-[20px] w-[20px]" />
                 </span>
                 {/* Track names and time ranges can be long: wrap up to three
                     lines at a smaller size instead of running off the card. */}
                 <h3
                   title={title}
                   className={`grand-prix-bebas mt-auto line-clamp-3 break-words uppercase leading-tight ${
-                    title.length > 12 ? "text-[19px]" : "text-[24px]"
+                    title.length > 12 ? "text-[17px]" : "text-[20px]"
                   }`}
                 >
                   {title}
                 </h3>
-                <p className="mt-1 text-[16px] leading-5 text-white/60">
+                <p className="mt-1 text-[14px] leading-5 text-white/60">
                   {label}
                 </p>
               </StatCardShell>
@@ -736,14 +758,14 @@ function FacilitiesSection({ facilities }: { facilities: Facility[] }) {
 
   return (
     <section
-      className="grand-prix-section  max-md:mt-16 max-sm:mt-10 bg-cover bg-center bg-no-repeat py-8 text-white sm:py-16"
+      className="grand-prix-section grand-prix-facilities max-md:mt-16 max-sm:mt-10 bg-cover bg-center bg-no-repeat py-6 text-white sm:py-16"
       style={{ backgroundImage: "url('/img/image 3518.png')" }}
     >
       {/* <div className="grand-prix-shell relative h-full"> */}
       {/* <div className="grand-prix-shell relative "> */}
       <div className="grand-prix-shell relative">
-        <div className="flex items-start justify-between pt-16 max-lg:flex-col max-lg:gap-8 max-lg:pt-0">
-          <h2 className="grand-prix-bebas max-w-[579px] text-[32px] uppercase leading-tight text-[#000000] sm:text-[38px] lg:text-[44px]">
+        <div className="flex items-start justify-between pt-16 max-lg:flex-col max-lg:gap-4 max-lg:pt-0 sm:max-lg:gap-6">
+          <h2 className="grand-prix-bebas max-w-[579px] text-[24px] uppercase leading-tight text-[#000000] sm:text-[38px] lg:text-[44px]">
             {t("public.tracks.detail.facilitiesHeading")}
           </h2>
           <AnimatedButton to="/contact-us" className="mt-[35px] shrink-0 max-lg:mt-0">

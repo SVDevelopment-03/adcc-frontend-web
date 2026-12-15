@@ -5,6 +5,7 @@ import { useEventCategories } from "../../hooks/useLookups";
 import { ShareEventButton } from "../public/ShareEventButton";
 import { scrollToAppListing } from "../../utils/appStoreLink";
 import { isEventCancelledOrPostponed, isEventClosed, isEventDatePast } from "../../utils/eventStatus";
+import { EventStatusBadge } from "../ui/EventStatusBadge";
 import { EventClosedOverlay } from "../ui/EventClosedOverlay";
 import i18n from "../../i18n";
 import { AnimatedButton } from "../ui/AnimatedButton";
@@ -309,11 +310,11 @@ function HeroSection({ track }: { track: Track }) {
 function AboutSection({ track }: { track: Track }) {
   const { t } = useTranslation();
   return (
-    <section className="px-10 py-24 text-center max-md:px-5 max-md:py-14 max-sm:px-4 max-sm:py-10">
+    <section className="px-10 pb-[60px] pt-14 text-center max-md:px-5 max-md:pb-10 max-md:pt-10 max-sm:px-4 max-sm:pb-10 max-sm:pt-8">
       <h2 className="text-[28px] font-normal uppercase sm:text-[38px] md:text-[48px] lg:text-[60px]">
         {t("public.tracks.detail.aboutHeading")}
       </h2>
-      <p className="mx-auto mt-4 max-w-[851px] text-[14px] leading-relaxed sm:mt-6 sm:text-[17px] md:text-[20px] lg:text-[24px]">
+      <p className="mx-auto mt-4 max-w-[min(1200px,100%)] text-[14px] leading-relaxed sm:mt-6 sm:text-[17px] md:text-[20px] lg:text-[24px]">
         {track.shortDescription ||
           (track as any).description ||
           track.safetyNotes ||
@@ -349,7 +350,7 @@ function StatsSection({ track }: { track: Track }) {
   ];
 
   return (
-    <section className="mx-auto mb-16 max-w-[min(1192px,calc(100vw-2rem))] rounded-2xl bg-[#A2BFDB] p-4 lg:mb-28">
+    <section className="mx-auto mb-20 max-w-[min(1192px,calc(100vw-2rem))] rounded-2xl bg-[#A2BFDB] p-4">
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_repeat(3,180px)]">
         <div className="rounded-2xl bg-[#435974] p-5 text-white sm:p-8">
           <p className="text-[13px] text-white/70 sm:text-[14px]">
@@ -485,20 +486,22 @@ function EventCard({ event }: { event: EventApiResponse }) {
         {isEventCancelledOrPostponed(event) && <EventClosedOverlay status={event.status} />}
 
         <span
-          className="absolute right-4 top-4 rounded-full bg-black/40 px-[18px] py-[9px] text-[15px] font-medium text-white backdrop-blur-[15px]"
-          style={{ fontFamily: "'Bebas Kai',sans-serif" }}
+          className="absolute right-4 top-4 rounded-full bg-black/40 px-3 py-[5px] text-[12px] font-semibold uppercase leading-[1.4] tracking-[0.4px] text-white backdrop-blur-[15px]"
         >
           {resolveCategory(event.category) || t("public.common.eventFallback")}
         </span>
       </div>
 
       <div className="pt-5">
-        <h3
-          className="bebas event-card-title text-[24px] tracking-wide"
-          style={{ marginBottom: 14 }}
-        >
-          {event.title}
-        </h3>
+        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, marginBottom: 14 }}>
+          <h3
+            className="bebas event-card-title text-[24px] tracking-wide"
+            style={{ margin: 0, flex: 1, minWidth: 0 }}
+          >
+            {event.title}
+          </h3>
+          <EventStatusBadge event={event} style={{ flexShrink: 0, marginTop: 2 }} />
+        </div>
 
         <div className="mb-5 grid grid-cols-2 gap-x-3 gap-y-2">
           <EventMeta
@@ -556,7 +559,7 @@ function EventCard({ event }: { event: EventApiResponse }) {
 function UpcomingEventsSection({ events }: { events: EventApiResponse[] }) {
   const { t } = useTranslation();
   return (
-    <section className="mx-auto max-w-300 px-10 py-15 max-md:px-5 max-md:py-16 max-sm:px-4 max-sm:py-12 min-[1920px]:px-0">
+    <section className="mx-auto w-[min(1200px,calc(100vw-24px))] py-15 max-md:py-16 max-sm:py-12 md:w-[min(1200px,calc(100vw-48px))]">
       <h2 className="mb-8 text-center text-[26px] font-normal uppercase sm:text-[34px] md:text-[42px] lg:text-[50px] lg:mb-8">
         {t("public.tracks.detail.upcomingEvents")}
       </h2>

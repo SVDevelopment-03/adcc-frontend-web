@@ -226,3 +226,19 @@ html[dir="rtl"] .font-bebas {
 html[dir="rtl"] .public-auth-button {
   justify-content: flex-end !important;
 }
+
+/* Mobile (<= 640px): one compact heading scale on every public page.
+   Section headings are capped at 26px (the few already-smaller 22/24px
+   headings, e.g. store product names, are left alone), and event card
+   titles drop to 19px (Arabic keeps its own 17px from public-rtl.css). !important + the extra :not() specificity beat the
+   per-page !important sizes and inline font sizes. */
+@media (max-width: 640px) {
+  .public-layout-content h2:not([class*="text-[22px]"]):not([class*="text-[24px]"]) {
+    font-size: 26px !important;
+    line-height: 1.12 !important;
+  }
+  html:not([dir="rtl"]) .public-layout-content .event-card-title {
+    font-size: 19px !important;
+    line-height: 1.15 !important;
+  }
+}

@@ -70,9 +70,9 @@ export function ShareEventButton({ event, variant = 'overlay', className = '' }:
     variant === 'pill' ? (
       <button
         {...triggerProps}
-        className={`inline-flex items-center justify-center gap-2 rounded-full border-2 border-[#019839] bg-white px-6 py-3 text-[15px] font-semibold text-[#019839] transition-colors hover:bg-[#019839] hover:text-white disabled:opacity-60 sm:text-[16px] ${className}`}
+        className={`inline-flex h-[40px] items-center justify-center gap-1.5 rounded-full border-2 border-[#019839] bg-white px-[18px] text-[15px] font-semibold text-[#019839] transition-colors hover:bg-[#019839] hover:text-white disabled:opacity-60 md:h-[49px] md:gap-2 md:px-6 md:text-[16px] ${className}`}
       >
-        <Share2 className="h-[18px] w-[18px]" />
+        <Share2 className="h-[16px] w-[16px] md:h-[18px] md:w-[18px]" />
         {t('public.events.share.button')}
       </button>
     ) : (

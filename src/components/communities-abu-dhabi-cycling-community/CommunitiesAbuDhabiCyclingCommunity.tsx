@@ -14,6 +14,7 @@ import {
 import { EventApiResponse, getEventsPage } from "../../services/eventsApi";
 import { AnimatedButton } from "../ui/AnimatedButton";
 import { isEventCancelledOrPostponed, isEventClosed } from "../../utils/eventStatus";
+import { EventStatusBadge } from "../ui/EventStatusBadge";
 import { EventClosedOverlay } from "../ui/EventClosedOverlay";
 
 const TARGET_COMMUNITY_TITLE = "Abu Dhabi Cycling Community";
@@ -219,11 +220,11 @@ function HeroSection({ community }: { community: CommunityApiResponse }) {
 function AboutSection({ community }: { community: CommunityApiResponse }) {
   const { t } = useTranslation();
   return (
-    <section className="px-10 pb-16 pt-24 text-center max-md:px-5 max-md:pb-12 max-md:pt-14 max-sm:px-4 max-sm:pb-10 max-sm:pt-10">
+    <section className="px-10 pb-16 pt-14 text-center max-md:px-5 max-md:pb-12 max-md:pt-10 max-sm:px-4 max-sm:pb-10 max-sm:pt-8">
       <h2 className="text-[28px] font-normal uppercase sm:text-[38px] md:text-[48px] lg:text-[60px]">
         {t("public.communities.detail.about.heading")}
       </h2>
-      <p className="mx-auto mt-4 max-w-[851px] text-[14px] leading-relaxed sm:mt-6 sm:text-[17px] md:text-[20px] lg:text-[24px]">
+      <p className="mx-auto mt-4 max-w-[min(1200px,100%)] text-[14px] leading-relaxed sm:mt-6 sm:text-[17px] md:text-[20px] lg:text-[24px]">
         {community.description}
       </p>
 
@@ -413,20 +414,22 @@ function EventCard({ event }: { event: EventApiResponse }) {
         />
         {isEventCancelledOrPostponed(event) && <EventClosedOverlay status={event.status} />}
         <span
-          className="absolute right-4 top-4 rounded-full bg-black/40 px-[18px] py-[9px] text-[15px] font-medium text-white backdrop-blur-[15px]"
-          style={{ fontFamily: "'Bebas Kai',sans-serif" }}
+          className="absolute right-4 top-4 rounded-full bg-black/40 px-3 py-[5px] text-[12px] font-semibold uppercase leading-[1.4] tracking-[0.4px] text-white backdrop-blur-[15px]"
         >
           {resolveCategory(event.category) || t("public.common.eventFallback")}
         </span>
       </div>
 
       <div className="pt-5">
-        <h3
-          className="bebas event-card-title text-[24px] tracking-wide"
-          style={{ marginBottom: 14 }}
-        >
-          {event.title}
-        </h3>
+        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, marginBottom: 14 }}>
+          <h3
+            className="bebas event-card-title text-[24px] tracking-wide"
+            style={{ margin: 0, flex: 1, minWidth: 0 }}
+          >
+            {event.title}
+          </h3>
+          <EventStatusBadge event={event} style={{ flexShrink: 0, marginTop: 2 }} />
+        </div>
 
         <div className="mb-5 grid grid-cols-2 gap-x-3 gap-y-2">
           <EventMeta

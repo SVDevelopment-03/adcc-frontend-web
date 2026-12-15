@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { useContentSection } from "../../hooks/useContentSection";
 import { ContentPageHero } from "../public/contentHelpers";
 import { normalizePhoneForCountry } from "../../utils/phone";
-import { COUNTRY_CODES, DEFAULT_COUNTRY_CODE } from "../../constants/countryCodes";
+import { DEFAULT_COUNTRY_CODE } from "../../constants/countryCodes";
 import { NATIONALITY_COUNTRIES } from "../../constants/nationalities";
 import {
   LAFFAH_RIDE_CITIES,
@@ -275,19 +275,10 @@ export default function LaffahRideRegistrationPage() {
                     errors.mobileNumber ? "border-red-500" : "border-[#CBCBCB]"
                   }`}
                 >
-                  <select
-                    name="countryCode"
-                    value={values.countryCode}
-                    onChange={handleChange}
-                    aria-label={tf("countryCode")}
-                    className="shrink-0 cursor-pointer bg-transparent py-2 text-[14px] font-bold outline-none"
-                  >
-                    {COUNTRY_CODES.map(({ iso2, dialCode, flag }) => (
-                      <option key={iso2} value={dialCode}>
-                        {flag} {dialCode}
-                      </option>
-                    ))}
-                  </select>
+                  {/* UAE only: OTP login works only for UAE numbers */}
+                  <span aria-label={tf("countryCode")} className="shrink-0 py-2 text-[14px] font-bold">
+                    {DEFAULT_COUNTRY_CODE.flag} {DEFAULT_COUNTRY_CODE.dialCode}
+                  </span>
                   <div className="mx-2 h-5 border-l border-[#ccc]" />
                   <input
                     name="mobileNumber"
@@ -390,19 +381,10 @@ export default function LaffahRideRegistrationPage() {
                     errors.emergencyContactNumber ? "border-red-500" : "border-[#CBCBCB]"
                   }`}
                 >
-                  <select
-                    name="emergencyCountryCode"
-                    value={values.emergencyCountryCode}
-                    onChange={handleChange}
-                    aria-label={tf("countryCode")}
-                    className="shrink-0 cursor-pointer bg-transparent py-2 text-[14px] font-bold outline-none"
-                  >
-                    {COUNTRY_CODES.map(({ iso2, dialCode, flag }) => (
-                      <option key={iso2} value={dialCode}>
-                        {flag} {dialCode}
-                      </option>
-                    ))}
-                  </select>
+                  {/* UAE only: OTP login works only for UAE numbers */}
+                  <span aria-label={tf("countryCode")} className="shrink-0 py-2 text-[14px] font-bold">
+                    {DEFAULT_COUNTRY_CODE.flag} {DEFAULT_COUNTRY_CODE.dialCode}
+                  </span>
                   <div className="mx-2 h-5 border-l border-[#ccc]" />
                   <input
                     name="emergencyContactNumber"
