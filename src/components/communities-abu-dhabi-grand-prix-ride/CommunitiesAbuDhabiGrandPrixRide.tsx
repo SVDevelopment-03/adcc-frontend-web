@@ -20,7 +20,8 @@ import {
 } from "lucide-react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { scrollToAppListing } from "../../utils/appStoreLink";
-import { getSpotsLeft, isEventClosed, isEventFull } from "../../utils/eventStatus";
+import { getSpotsLeft, isEventCancelled, isEventClosed, isEventFull, isEventPostponed } from "../../utils/eventStatus";
+import { EventStatusBadge } from "../ui/EventStatusBadge";
 import { FacilitiesStrip } from "../public/FacilitiesStrip";
 import { useTranslation } from "react-i18next";
 import i18n from "../../i18n";
@@ -530,11 +531,17 @@ function AboutSection({ event }: { event: GrandPrixEvent }) {
       <p className="mx-auto mt-4 max-w-[min(1200px,100%)] text-[14px] font-normal leading-relaxed text-black sm:text-[17px] md:text-[20px] lg:text-[24px]">
         {event.description}
       </p>
-      {/* No joining once the event is over. Internal events register on the
-          website form; external ones on their own link or in the app.
+      {/* No joining once the event is over (closed, cancelled or postponed):
+          its status is shown instead of Join Event. Internal events register
+          on the website form; external ones on their own link or in the app.
           Sharing stays available in every state. */}
       <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-      {isEventClosed(event) ? null : isEventFull(event) ? (
+      {isEventClosed(event) ? (
+        <EventStatusBadge
+          event={event}
+          style={{ padding: "10px 22px", fontSize: 16, gap: 8, textTransform: "uppercase", letterSpacing: 0.5 }}
+        />
+      ) : isEventFull(event) ? (
         <p className={`${JOIN_EVENT_BUTTON_CLASS} text-[18px] font-semibold uppercase text-black/60`}>
           {t("public.events.detail.register.eventFull", "Event full")}
         </p>
@@ -625,7 +632,11 @@ function RegisterCard({
       <p className="absolute start-4 top-[14px] flex items-center gap-[6px] text-[12px] font-medium leading-[18px] lg:start-6 lg:top-[19px] lg:text-[14px]">
         <span className="h-[7px] w-[7px] rounded-full bg-white" />
         {closed
-          ? t("common.eventClosed", "Event Closed")
+          ? isEventCancelled(event)
+            ? t("common.eventCancelled", "Event Cancelled")
+            : isEventPostponed(event)
+              ? t("common.eventPostponed", "Event Postponed")
+              : t("common.eventClosed", "Event Closed")
           : full
             ? t("public.events.detail.register.eventFull", "Event full")
             : t("public.events.detail.register.registerNow")}
@@ -1058,12 +1069,8 @@ export default function CommunitiesAbuDhabiGrandPrixRide() {
   const schedule = useMemo(() => getSchedule(event, t), [event, t]);
   const faqs = useMemo(() => getFaqs(event, t), [event, t]);
 
-  // A closed event has no detail page (the listing hides View Details for it):
-  // links to it go back to the events list. FALLBACK_EVENT is only the
-  // placeholder shown before the requested event loads.
-  if (selectedEventId && !loading && event !== FALLBACK_EVENT && isEventClosed(event)) {
-    return <Navigate to="/events" replace />;
-  }
+  // Closed, cancelled and postponed events keep their detail page: it shows
+  // the event's status in place of Join Event (see AboutSection).
 
   return (
     <div className="grand-prix-page">

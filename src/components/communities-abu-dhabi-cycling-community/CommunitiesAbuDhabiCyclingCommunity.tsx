@@ -13,7 +13,7 @@ import {
 } from "../../services/communitiesApi";
 import { EventApiResponse, getEventsPage } from "../../services/eventsApi";
 import { AnimatedButton } from "../ui/AnimatedButton";
-import { isEventCancelledOrPostponed, isEventClosed } from "../../utils/eventStatus";
+import { isEventCancelledOrPostponed } from "../../utils/eventStatus";
 import { EventStatusBadge } from "../ui/EventStatusBadge";
 import { EventClosedOverlay } from "../ui/EventClosedOverlay";
 
@@ -482,15 +482,13 @@ function EventCard({ event }: { event: EventApiResponse }) {
           )}
         </div>
 
-        {!isEventClosed(event) && (
-          <AnimatedButton
-            variant="outline"
-            size="sm"
-            onClick={() => navigate(eventHref)}
-          >
-            {t("public.common.viewDetails")}
-          </AnimatedButton>
-        )}
+        <AnimatedButton
+          variant="outline"
+          size="sm"
+          onClick={() => navigate(eventHref)}
+        >
+          {t("public.common.viewDetails")}
+        </AnimatedButton>
       </div>
     </div>
   );

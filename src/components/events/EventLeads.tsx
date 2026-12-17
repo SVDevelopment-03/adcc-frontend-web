@@ -167,7 +167,7 @@ export function EventLeads({ eventId, eventSlug, raceTracks }: Props) {
                       {item.firstName} {item.lastName}
                     </td>
                     <td className="px-6 py-3 whitespace-nowrap" style={{ color: '#666' }}>
-                      {formatDate(item.dateOfBirth)}
+                      {item.dateOfBirth ? formatDate(item.dateOfBirth) : '-'}
                     </td>
                     <td className="px-6 py-3 whitespace-nowrap">
                       <a href={`tel:${item.mobileNumber.replace(/\s+/g, '')}`} className="hover:underline" style={{ color: '#666' }}>
@@ -179,7 +179,7 @@ export function EventLeads({ eventId, eventSlug, raceTracks }: Props) {
                         {item.email}
                       </a>
                     </td>
-                    <td className="px-6 py-3" style={{ color: '#666' }}>{item.gender}</td>
+                    <td className="px-6 py-3" style={{ color: '#666' }}>{item.gender || '-'}</td>
                     <td className="px-6 py-3" style={{ color: '#666' }}>{item.nationality}</td>
                     <td className="px-6 py-3" style={{ color: '#666' }}>{item.city}</td>
                     <td className="px-6 py-3 whitespace-nowrap" style={{ color: '#666' }}>

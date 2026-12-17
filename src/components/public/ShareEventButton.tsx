@@ -16,6 +16,7 @@ import {
   type ShareableEvent,
   type ShareLabels,
 } from '../../utils/shareEvent';
+import { isEventClosed } from '../../utils/eventStatus';
 
 interface ShareEventButtonProps {
   event: ShareableEvent;
@@ -44,6 +45,9 @@ export function ShareEventButton({ event, variant = 'overlay', className = '' }:
     dateLabel: t('public.events.share.dateLabel'),
     timeLabel: t('public.events.share.timeLabel'),
   };
+
+  // Nothing to share once the event is over, cancelled or postponed.
+  if (isEventClosed(event)) return null;
 
   const handleClick = (e: React.MouseEvent) => {
     // Never trigger the card's own navigation.

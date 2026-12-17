@@ -542,15 +542,13 @@ function EventCard({ event }: { event: EventApiResponse }) {
           />
         </div>
 
-        {!isEventClosed(event) && (
-          <AnimatedButton
-            variant="outline"
-            size="sm"
-            onClick={() => navigate(eventHref)}
-          >
-            {t("public.common.viewDetails")}
-          </AnimatedButton>
-        )}
+        <AnimatedButton
+          variant="outline"
+          size="sm"
+          onClick={() => navigate(eventHref)}
+        >
+          {t("public.common.viewDetails")}
+        </AnimatedButton>
       </div>
     </div>
   );

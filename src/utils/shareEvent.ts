@@ -14,6 +14,8 @@ export interface ShareableEvent {
   _id?: string;
   id?: string;
   eventDate?: string;
+  /** Closed / cancelled / postponed events have no Share button. */
+  status?: string | null;
   eventTime?: string;
   endTime?: string;
   mainImage?: string;

@@ -803,21 +803,19 @@ function EventCard({ event }: { event: EventApiResponse }) {
           )}
         </div>
 
-        {!isEventClosed(event) && (
-          <AnimatedButton
-            variant="outline"
-            size="sm"
-            className="event-card-button"
-            onClick={() => {
-              const eventSlug = event.slug || event._id || event.id;
-              if (eventSlug) {
-                navigate(`/events/${encodeURIComponent(eventSlug)}`);
-              }
-            }}
-          >
-            {t("public.common.viewDetails")}
-          </AnimatedButton>
-        )}
+        <AnimatedButton
+          variant="outline"
+          size="sm"
+          className="event-card-button"
+          onClick={() => {
+            const eventSlug = event.slug || event._id || event.id;
+            if (eventSlug) {
+              navigate(`/events/${encodeURIComponent(eventSlug)}`);
+            }
+          }}
+        >
+          {t("public.common.viewDetails")}
+        </AnimatedButton>
       </div>
     </div>
   );
