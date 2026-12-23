@@ -3,6 +3,8 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useEventCategories } from "../../hooks/useLookups";
 import { ShareEventButton } from "../public/ShareEventButton";
+import { ShareButton } from "../public/ShareButton";
+import { currentPageShareUrl, shareLine, type ShareContent } from "../../utils/share";
 import { scrollToAppListing } from "../../utils/appStoreLink";
 import { isEventCancelledOrPostponed, isEventClosed, isEventDatePast } from "../../utils/eventStatus";
 import { EventStatusBadge } from "../ui/EventStatusBadge";
@@ -309,6 +311,26 @@ function HeroSection({ track }: { track: Track }) {
 
 function AboutSection({ track }: { track: Track }) {
   const { t } = useTranslation();
+  // Same share format as events: track image, bold title, details, link.
+  const shareContent = useMemo<ShareContent>(
+    () => ({
+      title: track.title,
+      url: currentPageShareUrl(),
+      imageUrl: getTrackImage(track),
+      details: [
+        shareLine(
+          t("public.share.labels.distance"),
+          typeof track.distance === "number" && track.distance > 0
+            ? `${track.distance} ${t("public.common.km")}`
+            : "",
+        ),
+        shareLine(t("public.share.labels.level"), track.difficulty ? translateDifficulty(track.difficulty, t) : ""),
+        shareLine(t("public.share.labels.location"), track.city),
+      ],
+      linkLabel: t("public.share.kinds.track.detailsLink"),
+    }),
+    [track, t],
+  );
   return (
     <section className="px-10 pb-[60px] pt-14 text-center max-md:px-5 max-md:pb-10 max-md:pt-10 max-sm:px-4 max-sm:pb-10 max-sm:pt-8">
       <h2 className="text-[28px] font-normal uppercase sm:text-[38px] md:text-[48px] lg:text-[60px]">
@@ -321,12 +343,12 @@ function AboutSection({ track }: { track: Track }) {
           t("public.tracks.detail.detailsComingSoon")}
       </p>
 
-      <AnimatedButton
-        onClick={scrollToAppListing}
-        className="mt-6 sm:mt-8"
-      >
-        {t("public.tracks.detail.startRide")}
-      </AnimatedButton>
+      <div className="mt-6 flex flex-wrap items-center justify-center gap-3 sm:mt-8">
+        <AnimatedButton onClick={scrollToAppListing}>
+          {t("public.tracks.detail.startRide")}
+        </AnimatedButton>
+        <ShareButton content={shareContent} kind="track" variant="pill" />
+      </div>
     </section>
   );
 }

@@ -1,12 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Award, CalendarDays, Plus, Star, Trophy, Users } from "lucide-react";
+import { Activity, CalendarCheck, CalendarDays, Plus, Trophy, Users } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { Challenge, getChallengeById } from "../../services/challengesApi";
 import { isChallengeClosed } from "../../utils/eventStatus";
 import { scrollToAppListing } from "../../utils/appStoreLink";
+import { useChallengeTypes } from "../../hooks/useLookups";
 import i18n from "../../i18n";
 import { AnimatedButton } from "../ui/AnimatedButton";
+import { ShareButton } from "../public/ShareButton";
+import { FontLoader } from "../communities-abu-dhabi-grand-prix-ride/CommunitiesAbuDhabiGrandPrixRide";
+import { currentPageShareUrl, formatShareShortDate, shareLine, type ShareContent } from "../../utils/share";
 
 const STATUS_TAB_KEYS: Record<string, string> = {
   Active: "active",
@@ -87,8 +92,71 @@ function FaqSection({ faqs }: { faqs: string[] }) {
   );
 }
 
-export default function ChallengeDetailPage() {
+/**
+ * The challenge's counterpart of the event page's register card: status,
+ * target, what to do, and the reward (where the event shows its organiser).
+ */
+function JoinCard({
+  challenge,
+  closed,
+  reward,
+  inRow = false,
+}: {
+  challenge: Challenge;
+  closed: boolean;
+  reward: string;
+  /** Desktop: full width on its own row, 330px next to the facts from xl up. */
+  inRow?: boolean;
+}) {
   const { t } = useTranslation();
+  return (
+    <article
+      className={`relative h-[200px] w-full shrink-0 rounded-2xl bg-[#435974] text-white lg:h-[236px] ${
+        inRow ? "xl:w-[330px]" : ""
+      }`}
+    >
+      <p className="absolute start-4 top-[14px] flex items-center gap-[6px] text-[12px] font-medium leading-[18px] lg:start-6 lg:top-[19px] lg:text-[14px]">
+        <span className="h-[7px] w-[7px] rounded-full bg-white" />
+        {closed ? t("common.challengeClosed", "Challenge Closed") : t("public.common.joinChallenge")}
+      </p>
+
+      <h3 className="grand-prix-bebas absolute start-4 top-[44px] text-[28px] uppercase leading-tight lg:start-6 lg:top-[56px] lg:text-[36px]">
+        {challenge.target} {challenge.unit}
+      </h3>
+      <p className="absolute start-4 end-4 top-[78px] truncate text-[11px] leading-5 text-white/60 lg:start-6 lg:end-6 lg:top-[96px] lg:text-[12px]">
+        {t("public.challenges.detail.trackProgress", {
+          target: challenge.target,
+          unit: challenge.unit,
+        })}
+      </p>
+
+      <div className="absolute bottom-[12px] start-4 end-4 h-[60px] border-t border-white/10 lg:bottom-[14px] lg:start-6 lg:end-6 lg:h-[71px]">
+        <span className="absolute start-[10px] top-[24px] flex items-center gap-[6px] text-[11px] font-medium leading-5 lg:start-[13px] lg:top-[31px] lg:text-[13px]">
+          <span className="h-[7px] w-[7px] rounded-full bg-white" />
+          {t("public.challenges.detail.rewardsHeading")}
+        </span>
+        <div className="absolute end-0 top-[12px] flex h-9 items-center gap-2 lg:h-10 lg:top-[17px]">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#019839] lg:h-10 lg:w-10">
+            <Trophy className="h-[14px] w-[14px] lg:h-4 lg:w-4" />
+          </span>
+          <b
+            title={reward}
+            className={`grand-prix-bebas max-w-[150px] truncate leading-tight sm:max-w-[190px] ${
+              reward.length > 12 ? "text-[16px] lg:text-[20px]" : "text-[24px] lg:text-[30px]"
+            }`}
+          >
+            {reward}
+          </b>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+export default function ChallengeDetailPage() {
+  const { t, i18n: i18nInstance } = useTranslation();
+  // Challenge types are dashboard lookups (with their Arabic labels).
+  const { resolveLabel: resolveChallengeType } = useChallengeTypes();
   const { challengeId = "" } = useParams<{ challengeId: string }>();
   const selectedChallengeId = challengeId.trim();
   const [challenge, setChallenge] = useState<Challenge>(FALLBACK_CHALLENGE);
@@ -165,154 +233,177 @@ export default function ChallengeDetailPage() {
     ],
     [challenge, t],
   );
+  // Same share format as events: challenge image, bold title, dates, target, link.
+  const shareContent = useMemo<ShareContent>(() => {
+    const lang = i18nInstance.language?.startsWith("ar") ? "ar" : "en";
+    const start = formatShareShortDate(challenge.startDate, lang);
+    const end = formatShareShortDate(challenge.endDate, lang);
+    return {
+      title: challenge.title,
+      url: currentPageShareUrl(),
+      imageUrl: (challenge.image || FALLBACK_CHALLENGE.image || "").replace(/^['"]+|['"]+$/g, ""),
+      details: [
+        shareLine(t("public.share.labels.dates"), start && end ? `${start} – ${end}` : start || end),
+        shareLine(t("public.share.labels.target"), challenge.target ? `${challenge.target} ${challenge.unit || ""}`.trim() : ""),
+      ],
+      linkLabel: t("public.share.kinds.challenge.detailsLink"),
+    };
+  }, [challenge, t, i18nInstance.language]);
   const statusLabel = STATUS_TAB_KEYS[challenge.status]
     ? t(`public.challenges.tabs.${STATUS_TAB_KEYS[challenge.status]}`)
     : challenge.status;
 
   if (loading)
     return (
-      <main className="min-h-[420px] bg-[#eaf4ff] px-10 py-24 text-center">
-        <p className="text-[22px] text-black/70">
-          {t("public.challenges.detail.loading")}
-        </p>
-      </main>
+      <div className="grand-prix-page">
+        <FontLoader />
+        <section className="grand-prix-section grand-prix-shell py-24 text-center">
+          <p className="text-[22px] font-medium text-black/70">
+            {t("public.challenges.detail.loading")}
+          </p>
+        </section>
+      </div>
     );
   if (error)
     return (
-      <main className="min-h-[420px] bg-[#eaf4ff] px-10 py-24 text-center">
-        <h1 className="text-[50px] font-normal uppercase">
-          {t("public.challenges.detail.errorHeading")}
-        </h1>
-        <p className="mt-4 text-[20px] text-black/70">{error}</p>
-      </main>
+      <div className="grand-prix-page">
+        <FontLoader />
+        <section className="grand-prix-section grand-prix-shell py-24 text-center">
+          <h1 className="grand-prix-bebas text-[50px] uppercase leading-[60px]">
+            {t("public.challenges.detail.errorHeading")}
+          </h1>
+          <p className="mt-4 text-[20px] font-medium text-black/70">{error}</p>
+        </section>
+      </div>
     );
 
   const heroImage = (challenge.image || FALLBACK_CHALLENGE.image).replace(
     /^['"]+|['"]+$/g,
     "",
   );
+  const closed = isChallengeClosed(challenge);
+  const dateTba = t("public.common.dateTBA");
+  const activityLabel = challenge.type
+    ? resolveChallengeType(challenge.type) || challenge.type
+    : "";
+  const heroTags = Array.from(new Set([statusLabel, activityLabel].filter(Boolean)));
+  // Same fact cards as the event page: icon on top, value and label at the bottom.
+  const stats: { icon: LucideIcon; title: string; label: string }[] = [
+    { icon: CalendarDays, title: formatDate(challenge.startDate, dateTba), label: t("public.challenges.detail.stats.starts") },
+    { icon: CalendarCheck, title: formatDate(challenge.endDate, dateTba), label: t("public.challenges.detail.stats.ends") },
+    { icon: Users, title: String(challenge.participants ?? 0), label: t("public.challenges.detail.stats.participants") },
+    ...(activityLabel ? [{ icon: Activity, title: activityLabel, label: t("public.challenges.detail.stats.activity") }] : []),
+    { icon: Trophy, title: reward, label: t("public.challenges.detail.stats.prize") },
+  ];
 
   return (
-    <div className="font-satoshi min-h-screen bg-[#eaf4ff] text-black">
+    <div className="grand-prix-page">
+      <FontLoader />
       <style>{`.challenge-guide-section { background-image: url('/img/image 3518.png'); background-size: cover; background-position: center; background-repeat: no-repeat; }`}</style>
-      {/* Hero — full-width, consistent with other inner pages */}
+      {/* Hero: same as the event page */}
       <section
-        className="relative w-full overflow-hidden public-hero-bleed"
+        className="grand-prix-hero public-hero-bleed relative w-full overflow-hidden"
         style={{ height: "100vh", minHeight: 480 }}
       >
-        <div
-          className="absolute inset-0 bg-cover bg-center"
-          style={{
-            backgroundImage: `linear-gradient(rgba(0,0,0,.4),rgba(0,0,0,.4)),url("${heroImage}")`,
-          }}
-          aria-hidden
+        <img
+          src={heroImage}
+          alt={challenge.title}
+          className="absolute inset-0 h-full w-full object-cover"
         />
+        <div className="absolute inset-0 bg-black/40" />
         <div className="public-hero-content-pos">
-          <div className="mb-3">
-            <span className="rounded-full bg-white/30 px-5 py-2 text-[14px] font-medium text-white backdrop-blur sm:text-[16px]">
-              {statusLabel}
-            </span>
+          <div className="mb-2 flex flex-wrap gap-1.5 sm:mb-3 sm:gap-2">
+            {heroTags.map((tag) => (
+              <span
+                key={tag}
+                className="rounded-full bg-white/30 px-3 py-1 text-[12px] font-medium leading-[1.4] text-white backdrop-blur sm:px-5 sm:py-2 sm:text-[16px] sm:leading-normal"
+              >
+                {tag}
+              </span>
+            ))}
           </div>
-          <h1 className="text-[34px] font-normal uppercase leading-tight text-white sm:text-[40px] lg:text-[50px]">
+          <h1 className="grand-prix-bebas grand-prix-hero-title text-[34px] uppercase leading-tight text-white sm:text-[44px] lg:text-[52px]">
             {challenge.title}
           </h1>
         </div>
       </section>
 
-      {/* About */}
-      <section className="px-4 py-14 text-center sm:px-6 sm:py-16 md:px-10 lg:py-24">
-        <h2 className="text-[28px] font-normal uppercase sm:text-[38px] md:text-[48px] lg:text-[56px]">
+      {/* About: same as the event page */}
+      <section className="grand-prix-section px-4 pt-14 max-md:pt-10 max-sm:pt-8 text-center">
+        <h2 className="grand-prix-bebas text-[28px] uppercase leading-tight sm:text-[38px] md:text-[48px] lg:text-[60px]">
           {t("public.challenges.detail.aboutHeading")}
         </h2>
-        <p className="mx-auto mt-4 max-w-[851px] text-[14px] leading-relaxed sm:mt-6 sm:text-[17px] md:text-[20px] lg:text-[22px]">
+        <p className="mx-auto mt-4 max-w-[min(1200px,100%)] text-[14px] font-normal leading-relaxed text-black sm:text-[17px] md:text-[20px] lg:text-[24px]">
           {challenge.description}
         </p>
-        {/* No joining once the challenge is over */}
-        {!isChallengeClosed(challenge) && (
-        <AnimatedButton
-          onClick={scrollToAppListing}
-          className="mt-8"
-        >
-          {t("public.challenges.detail.joinButton")}
-        </AnimatedButton>
+        {/* No joining or sharing once the challenge is over */}
+        {!closed && (
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+            <AnimatedButton onClick={scrollToAppListing}>
+              {t("public.challenges.detail.joinButton")}
+            </AnimatedButton>
+            <ShareButton content={shareContent} kind="challenge" variant="pill" />
+          </div>
         )}
       </section>
 
-      {/* Stats strip */}
-      <section className="mx-auto mb-16 max-w-[min(1192px,calc(100vw-2rem))] rounded-2xl bg-[#A2BFDB] p-4 lg:mb-28">
-        <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_repeat(3,180px)]">
-          <div className="rounded-2xl bg-[#435974] p-5 text-white sm:p-8">
-            <p className="text-[13px] text-white/70 sm:text-[14px]">
-              •{" "}
-              {isChallengeClosed(challenge)
-                ? t("common.challengeClosed", "Challenge Closed")
-                : t("public.common.joinChallenge")}
-            </p>
-            <div className="mt-4 sm:mt-8 sm:flex sm:gap-8">
-              <h3 className="flex-1 text-[22px]  uppercase leading-tight sm:text-[26px] lg:text-[32px]">
-                {t("public.challenges.detail.trackProgress", {
-                  target: challenge.target,
-                  unit: challenge.unit,
-                })}
-              </h3>
-              <div className="my-5 h-px bg-white/20 sm:my-0 sm:h-auto sm:w-px sm:self-stretch" />
-              <div className="min-w-0 flex-1">
-                <h4 className="text-[11px] font-bold uppercase tracking-widest text-white/60 sm:text-[12px]">
-                  {t("public.challenges.detail.rewardsHeading")}
-                </h4>
-                <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 sm:mt-4 sm:gap-y-4">
-                  {(
-                    [
-                      [Trophy, reward],
-                      [Award, t("public.challenges.detail.rewardDigitalBadge")],
-                      [Star, t("public.challenges.detail.rewardLeaderboard")],
-                    ] as [typeof Trophy, string][]
-                  ).map(([Icon, label]) => (
-                    <p
-                      key={label}
-                      className="flex items-center gap-2 text-[12px] text-white/80 sm:text-[14px]"
-                    >
-                      <Icon size={13} className="shrink-0 opacity-70" />
-                      {label}
-                    </p>
-                  ))}
-                </div>
-              </div>
+      {/* Stats strip: same layout as the event page (join card + fact cards) */}
+      <section className="grand-prix-section mt-10 mb-20 px-4 lg:mt-[60px] lg:px-0">
+        {/* Mobile (< lg): join card stacked on top of a 2-column stats grid */}
+        <div className="mx-auto w-full max-w-[600px] rounded-2xl bg-[#A2BFDB] p-3 lg:hidden">
+          <div className="flex flex-col gap-3">
+            <JoinCard challenge={challenge} closed={closed} reward={reward} />
+            {/* An odd last card spans both columns so the grid has no hole. */}
+            <div className="grid grid-cols-2 gap-3 [&>*:last-child:nth-child(odd)]:col-span-2">
+              {stats.map(({ icon: Icon, title, label }) => (
+                <article
+                  key={label}
+                  className="relative overflow-hidden break-words rounded-[14px] bg-[#435974] p-3.5 text-white sm:p-4"
+                >
+                  <span className="flex h-[32px] w-[32px] items-center justify-center rounded-full bg-white text-[#019839] sm:h-[38px] sm:w-[38px]">
+                    <Icon className="h-[16px] w-[16px] sm:h-[19px] sm:w-[19px]" />
+                  </span>
+                  <h3 className="grand-prix-bebas mt-3 text-[16px] uppercase leading-tight sm:mt-5 sm:text-[20px]">
+                    {title}
+                  </h3>
+                  <p className="mt-0.5 text-[12px] leading-4 text-white/60 sm:text-[13px]">
+                    {label}
+                  </p>
+                </article>
+              ))}
             </div>
           </div>
-          {/* Mobile: 2-up grid; desktop (lg:contents): items flow into the parent grid unchanged */}
-          <div className="grid grid-cols-2 gap-4 lg:contents">
-            {(
-              [
-                [
-                  Users,
-                  String(challenge.participants),
-                  t("public.challenges.detail.stats.participants"),
-                ],
-                [
-                  CalendarDays,
-                  formatDate(challenge.endDate, t("public.common.dateTBA")),
-                  t("public.challenges.detail.stats.ends"),
-                ],
-                [Trophy, reward, t("public.challenges.detail.stats.prize")],
-              ] as [typeof Users, string, string][]
-            ).map(([Icon, value, label]) => (
-              <div
-                key={label}
-                className="rounded-[14px] bg-[#435974] p-4 text-white sm:p-5"
-              >
-                {/* Same card padding and icon badge as the event detail stat cards. */}
-                <span className="flex h-[42px] w-[42px] items-center justify-center rounded-full bg-white text-[#019839] sm:h-[50px] sm:w-[50px]">
-                  <Icon className="h-[20px] w-[20px] sm:h-[25px] sm:w-[25px]" />
-                </span>
-                <h3 className="mt-4 text-[16px] font-normal uppercase leading-tight sm:mt-20 sm:text-[20px] lg:text-[24px]">
-                  {value}
-                </h3>
-                <p className="mt-1 text-[13px] leading-5 text-white/60 sm:text-[16px] lg:text-[18px]">
-                  {label}
-                </p>
-              </div>
-            ))}
+        </div>
+
+        {/* Desktop (lg+): join card beside the fact cards on wide screens,
+            on its own row above them on smaller laptops. */}
+        <div className="mx-auto hidden w-full max-w-[1192px] rounded-2xl bg-[#A2BFDB] p-3 lg:block">
+          <div className="flex flex-col gap-3 xl:flex-row">
+            <JoinCard challenge={challenge} closed={closed} reward={reward} inRow />
+            <div
+              className="grid min-w-0 flex-1 gap-3"
+              style={{ gridTemplateColumns: `repeat(${stats.length}, minmax(0, 1fr))` }}
+            >
+              {stats.map(({ icon: Icon, title, label }) => (
+                <article
+                  key={label}
+                  className="flex h-[236px] min-w-0 flex-col overflow-hidden rounded-[10px] bg-[#435974] p-4 text-white xl:p-5"
+                >
+                  <span className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-full bg-white text-[#019839]">
+                    <Icon className="h-[25px] w-[25px]" />
+                  </span>
+                  <h3
+                    title={title}
+                    className={`grand-prix-bebas mt-auto line-clamp-3 break-words uppercase leading-tight ${
+                      title.length > 12 ? "text-[19px]" : "text-[24px]"
+                    }`}
+                  >
+                    {title}
+                  </h3>
+                  <p className="mt-1 text-[16px] leading-5 text-white/60">{label}</p>
+                </article>
+              ))}
+            </div>
           </div>
         </div>
       </section>
@@ -321,7 +412,7 @@ export default function ChallengeDetailPage() {
       <section className="challenge-guide-section px-4 py-14 sm:px-6 sm:py-16 md:px-10 lg:py-20 min-[1920px]:px-0">
         <div className="mx-auto max-w-300">
           <div className="flex flex-col justify-between gap-4 md:flex-row md:items-start">
-            <h2 className="max-w-[487px] text-center text-[22px] font-normal uppercase leading-tight sm:text-[30px] md:text-start lg:text-[46px]">
+            <h2 className="grand-prix-bebas max-w-[487px] text-center text-[22px] uppercase leading-tight sm:text-[30px] md:text-start lg:text-[46px]">
               {t("public.challenges.detail.guideHeading")}
             </h2>
             <AnimatedButton

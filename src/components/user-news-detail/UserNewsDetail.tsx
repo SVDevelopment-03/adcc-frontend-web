@@ -1,18 +1,18 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
 import {
   Cloud,
   Calendar,
   User,
-  Share2,
   ArrowLeft,
   Phone,
   Mail,
   MapPin,
 } from "lucide-react";
 import { getNews, getNewsById, type NewsItem } from "../../services/newsApi";
+import { ShareButton } from "../public/ShareButton";
+import { currentPageShareUrl, formatShareShortDate, shareLine, type ShareContent } from "../../utils/share";
 
 const FALLBACK_IMAGE = "/img/image 306912.png";
 
@@ -86,26 +86,25 @@ export default function UserNewsDetail() {
     };
   }, [news?.id, news?._id, i18n.language]);
 
-  const handleShare = async () => {
-    const shareUrl = window.location.href;
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: news?.title || "ADCC News",
-          url: shareUrl,
-        });
-      } catch {
-        // user cancelled — no-op
-      }
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      toast.success(t("public.news.detail.linkCopied"));
-    } catch {
-      toast.error(t("public.news.detail.linkCopied"));
-    }
-  };
+  // Same share format as events: cover image, bold headline, publish date, link.
+  const shareContent = useMemo<ShareContent | null>(
+    () =>
+      news
+        ? {
+            title: news.title || "",
+            url: currentPageShareUrl(),
+            imageUrl: news.coverImage || FALLBACK_IMAGE,
+            details: [
+              shareLine(
+                t("public.share.labels.published"),
+                formatShareShortDate(news.publishedAt || news.createdAt, i18n.language?.startsWith("ar") ? "ar" : "en"),
+              ),
+            ],
+            linkLabel: t("public.share.kinds.news.detailsLink"),
+          }
+        : null,
+    [news, t, i18n.language],
+  );
 
   if (loading) {
     return (
@@ -184,13 +183,7 @@ export default function UserNewsDetail() {
               <Calendar size={16} /> {dateLabel}
             </span>
           )}
-          <button
-            type="button"
-            onClick={handleShare}
-            className="ms-auto flex items-center gap-2 rounded-full border border-black/10 px-4 py-1.5 text-[13px] font-medium text-black/70 hover:border-[#019839] hover:text-[#019839] sm:text-[14px]"
-          >
-            <Share2 size={15} /> {t("public.news.detail.share")}
-          </button>
+          <ShareButton content={shareContent} kind="news" variant="pill" className="ms-auto" />
         </div>
 
         <div className="mt-8 aspect-[16/9] w-full overflow-hidden rounded-2xl bg-[#f4f4f4] sm:mt-10">

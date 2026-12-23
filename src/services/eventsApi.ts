@@ -729,10 +729,24 @@ export const submitEventLead = async (eventId: string, input: EventLeadInput): P
 
 export const getEventLeads = async (
   eventId: string,
-  params?: { trackId?: string; page?: number; limit?: number }
+  params?: { trackId?: string; page?: number; limit?: number; trash?: boolean; email?: string }
 ): Promise<EventLeadsPage> => {
   const { data } = await api.get(`/v1/events/${eventId}/leads`, { params });
   return (data?.data ?? data) as EventLeadsPage;
+};
+
+/** Moves a lead to the Trash (restorable). */
+export const trashEventLead = async (eventId: string, leadId: string): Promise<void> => {
+  await api.delete(`/v1/events/${eventId}/leads/${leadId}`);
+};
+
+export const restoreEventLead = async (eventId: string, leadId: string): Promise<void> => {
+  await api.patch(`/v1/events/${eventId}/leads/${leadId}/restore`);
+};
+
+/** Only works on a lead that is already in the Trash. */
+export const permanentlyDeleteEventLead = async (eventId: string, leadId: string): Promise<void> => {
+  await api.delete(`/v1/events/${eventId}/leads/${leadId}/permanent`);
 };
 
 export const exportEventLeadsCsv = async (

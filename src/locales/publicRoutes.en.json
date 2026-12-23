@@ -408,8 +408,10 @@
       "completionBadgeFallback": "Completion Badge",
       "stats": {
         "participants": "Participants",
+        "starts": "Starts",
         "ends": "Ends",
-        "prize": "Prize"
+        "activity": "Activity",
+                "prize": "Prize"
       },
       "guideHeading": "Your Guide to Completing the Challenge",
       "steps": {
@@ -663,6 +665,81 @@
     "hero": {
       "titleWords": ["Privacy", "Policy"],
       "breadcrumb": ["Home", "/", "Privacy Policy"]
+    }
+  },
+  "share": {
+    "button": "Share",
+    "failed": "Couldn't share this. Please copy the page link instead.",
+    "whatsapp": "WhatsApp",
+    "facebook": "Facebook",
+    "x": "X",
+    "linkedin": "LinkedIn",
+    "email": "Email",
+    "copyLink": "Copy link",
+    "shareWithImage": "Share with image",
+    "copied_short": "Copied",
+    "imageTip": "WhatsApp copies the picture for you: press Ctrl+V (⌘V on Mac) in the chat to attach it.",
+    "whatsappImageReady": "The picture is copied. In the WhatsApp chat, press {{keys}} to attach it, then send. The text is already filled in.",
+    "labels": {
+      "distance": "Distance:",
+      "level": "Level:",
+      "location": "Location:",
+      "dates": "Dates:",
+      "target": "Target:",
+      "members": "Members:",
+      "price": "Price:",
+      "condition": "Condition:",
+      "published": "Published:"
+    },
+    "kinds": {
+      "event": {
+        "ariaLabel": "Share this event",
+        "dialogTitle": "Share this event",
+        "copied": "Event details copied. Paste them into WhatsApp or any app.",
+        "linkCopied": "Event details copied. Paste them anywhere: WhatsApp, email, documents."
+      },
+      "track": {
+        "ariaLabel": "Share this track",
+        "dialogTitle": "Share this track",
+        "detailsLink": "Track details:",
+        "copied": "Track details copied. Paste them into WhatsApp or any app.",
+        "linkCopied": "Track details copied. Paste them anywhere: WhatsApp, email, documents."
+      },
+      "challenge": {
+        "ariaLabel": "Share this challenge",
+        "dialogTitle": "Share this challenge",
+        "detailsLink": "Challenge details & how to join:",
+        "copied": "Challenge details copied. Paste them into WhatsApp or any app.",
+        "linkCopied": "Challenge details copied. Paste them anywhere: WhatsApp, email, documents."
+      },
+      "community": {
+        "ariaLabel": "Share this community",
+        "dialogTitle": "Share this community",
+        "detailsLink": "Community details & how to join:",
+        "copied": "Community details copied. Paste them into WhatsApp or any app.",
+        "linkCopied": "Community details copied. Paste them anywhere: WhatsApp, email, documents."
+      },
+      "product": {
+        "ariaLabel": "Share this product",
+        "dialogTitle": "Share this product",
+        "detailsLink": "Product details:",
+        "copied": "Product details copied. Paste them into WhatsApp or any app.",
+        "linkCopied": "Product details copied. Paste them anywhere: WhatsApp, email, documents."
+      },
+      "listing": {
+        "ariaLabel": "Share this listing",
+        "dialogTitle": "Share this listing",
+        "detailsLink": "Listing details:",
+        "copied": "Listing details copied. Paste them into WhatsApp or any app.",
+        "linkCopied": "Listing details copied. Paste them anywhere: WhatsApp, email, documents."
+      },
+      "news": {
+        "ariaLabel": "Share this article",
+        "dialogTitle": "Share this article",
+        "detailsLink": "Read the full story:",
+        "copied": "Article details copied. Paste them into WhatsApp or any app.",
+        "linkCopied": "Article details copied. Paste them anywhere: WhatsApp, email, documents."
+      }
     }
   }
 }

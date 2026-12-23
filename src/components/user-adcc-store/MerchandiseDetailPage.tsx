@@ -1,8 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
-import { Cloud, Star, Phone, Share2, Mail, MapPin, Tag } from "lucide-react";
+import { Cloud, Star, Phone, Mail, MapPin, Tag } from "lucide-react";
 import {
   AnimatedWords,
   useWordList,
@@ -16,6 +15,8 @@ import {
 } from "../../services/merchandiseApi";
 import type { Category, Product } from "../merchandise/merchandiseData";
 import { AnimatedButton } from "../ui/AnimatedButton";
+import { ShareButton } from "../public/ShareButton";
+import { currentPageShareUrl, shareLine, type ShareContent } from "../../utils/share";
 
 const ADCC_CONTACT_NUMBER = "+971 2 654 5645";
 
@@ -121,27 +122,25 @@ export default function MerchandiseDetailPage() {
     window.location.href = contactHref;
   };
 
-  const handleShare = async () => {
-    const shareUrl = window.location.href;
-    const shareData = {
-      title: product?.name || "ADCC Store",
-      url: shareUrl,
-    };
-    if (navigator.share) {
-      try {
-        await navigator.share(shareData);
-      } catch {
-        // user cancelled share sheet — no-op
-      }
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      toast.success(t("public.store.detail.linkCopied"));
-    } catch {
-      toast.error(t("public.store.detail.linkCopied"));
-    }
-  };
+  // Same share format as events: product image, bold name, price, link.
+  const shareContent = useMemo<ShareContent | null>(
+    () =>
+      product
+        ? {
+            title: product.name || "",
+            url: currentPageShareUrl(),
+            imageUrl: product.images?.[0],
+            details: [
+              shareLine(
+                t("public.share.labels.price"),
+                product.price ? `${Number(product.price).toLocaleString("en-US")} ${t("public.common.aed")}` : "",
+              ),
+            ],
+            linkLabel: t("public.share.kinds.product.detailsLink"),
+          }
+        : null,
+    [product, t],
+  );
 
   if (loading) {
     return (
@@ -251,9 +250,7 @@ export default function MerchandiseDetailPage() {
               <AnimatedButton onClick={handleContactAdccTeam}>
                 <Phone size={18} /> {t("public.store.detail.contactAdccTeam")}
               </AnimatedButton>
-              <AnimatedButton variant="outline" onClick={handleShare}>
-                <Share2 size={18} /> {t("public.store.detail.share")}
-              </AnimatedButton>
+              <ShareButton content={shareContent} kind="product" variant="pill" />
             </div>
 
             {product.tags && product.tags.length > 0 && (

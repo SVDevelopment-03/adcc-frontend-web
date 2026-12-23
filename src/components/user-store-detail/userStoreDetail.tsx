@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -7,7 +7,6 @@ import {
   Star,
   MapPin,
   Phone,
-  Share2,
   Mail,
 } from "lucide-react";
 import {
@@ -24,6 +23,8 @@ import {
   type StoreItem,
 } from "../../services/storeApi";
 import { AnimatedButton } from "../ui/AnimatedButton";
+import { ShareButton } from "../public/ShareButton";
+import { currentPageShareUrl, shareLine, type ShareContent } from "../../utils/share";
 
 function formatRelativeTime(input: string | undefined, locale: string): string {
   if (!input) return "";
@@ -193,27 +194,31 @@ export default function StoreDetailPage() {
     }
   };
 
-  const handleShare = async () => {
-    const shareUrl = window.location.href;
-    const shareData = {
-      title: localizedTitle || "ADCC Marketplace",
-      url: shareUrl,
+  // Same share format as events: listing photo, bold title, price, condition, location, link.
+  const shareContent = useMemo<ShareContent | null>(() => {
+    if (!item) return null;
+    const currency = item.currency && item.currency !== "AED" ? item.currency : t("public.common.aed");
+    return {
+      title: localizedTitle,
+      url: currentPageShareUrl(),
+      imageUrl: item.coverImage || item.photos?.[0],
+      details: [
+        shareLine(
+          t("public.share.labels.price"),
+          item.price ? `${currency} ${Number(item.price).toLocaleString("en-US")}` : "",
+        ),
+        shareLine(
+          t("public.share.labels.condition"),
+          item.condition ? t(`data.conditions.${/new/i.test(item.condition) ? "New" : item.condition}`, { defaultValue: item.condition }) : "",
+        ),
+        shareLine(
+          t("public.share.labels.location"),
+          item.city ? t(`data.locations.${item.city}`, { defaultValue: item.city }) : "",
+        ),
+      ],
+      linkLabel: t("public.share.kinds.listing.detailsLink"),
     };
-    if (navigator.share) {
-      try {
-        await navigator.share(shareData);
-      } catch {
-        // user cancelled share sheet — no-op
-      }
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      toast.success(t("public.marketplace.detail.linkCopied"));
-    } catch {
-      toast.error(t("public.marketplace.detail.linkCopied"));
-    }
-  };
+  }, [item, localizedTitle, t]);
 
   if (loading) {
     return (
@@ -335,9 +340,7 @@ export default function StoreDetailPage() {
               <AnimatedButton onClick={handleContactSeller}>
                 <Phone size={18} /> {t("public.marketplace.detail.contactSeller")}
               </AnimatedButton>
-              <AnimatedButton variant="outline" onClick={handleShare}>
-                <Share2 size={18} /> {t("public.marketplace.detail.share")}
-              </AnimatedButton>
+              <ShareButton content={shareContent} kind="listing" variant="pill" />
             </div>
           </div>
         </section>

@@ -1376,7 +1376,12 @@
       "allTracks": "All Tracks",
       "empty": "No leads yet",
       "loadError": "Failed to load leads",
-      "exportError": "Failed to export leads"
+      "exportError": "Failed to export leads",
+      "deleteError": "Failed to delete lead",
+      "trashCount": "{{count}} in Trash",
+      "searchPlaceholder": "Search leads by email address",
+      "noSearchResults": "No leads match \"{{email}}\"",
+      "actions": "Actions"
     },
     "organizers": {
       "title": "Organised by",

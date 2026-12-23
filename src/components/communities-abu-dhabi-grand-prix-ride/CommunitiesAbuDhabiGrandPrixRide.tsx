@@ -345,7 +345,8 @@ const getFaqs = (event: GrandPrixEvent | null | undefined, t: TFunction) => {
   ];
 };
 
-const FontLoader = () => (
+// Also used by the challenge detail page, so both inner pages look the same.
+export const FontLoader = () => (
   <style>{`
     .grand-prix-page {
       --green: #019839;

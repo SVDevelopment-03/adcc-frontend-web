@@ -4,6 +4,8 @@ import { scrollToAppListing } from "../../utils/appStoreLink";
 import { useTranslation } from "react-i18next";
 import { useEventCategories } from "../../hooks/useLookups";
 import { ShareEventButton } from "../public/ShareEventButton";
+import { ShareButton } from "../public/ShareButton";
+import { currentPageShareUrl, shareLine, type ShareContent } from "../../utils/share";
 import { CalendarDays, Route, Users } from "lucide-react";
 import i18n from "../../i18n";
 import {
@@ -219,6 +221,20 @@ function HeroSection({ community }: { community: CommunityApiResponse }) {
 
 function AboutSection({ community }: { community: CommunityApiResponse }) {
   const { t } = useTranslation();
+  // Same share format as events: community image, bold title, details, link.
+  const shareContent = useMemo<ShareContent>(() => {
+    const members = toNumber(community.memberCount ?? community.stats?.members);
+    return {
+      title: community.title,
+      url: currentPageShareUrl(),
+      imageUrl: getCommunityImage(community),
+      details: [
+        shareLine(t("public.share.labels.location"), community.city || community.location),
+        shareLine(t("public.share.labels.members"), members > 0 ? members.toLocaleString("en-US") : ""),
+      ],
+      linkLabel: t("public.share.kinds.community.detailsLink"),
+    };
+  }, [community, t]);
   return (
     <section className="px-10 pb-16 pt-14 text-center max-md:px-5 max-md:pb-12 max-md:pt-10 max-sm:px-4 max-sm:pb-10 max-sm:pt-8">
       <h2 className="text-[28px] font-normal uppercase sm:text-[38px] md:text-[48px] lg:text-[60px]">
@@ -228,12 +244,12 @@ function AboutSection({ community }: { community: CommunityApiResponse }) {
         {community.description}
       </p>
 
-      <AnimatedButton
-        onClick={scrollToAppListing}
-        className="mt-6 sm:mt-8"
-      >
-        {t("public.communities.detail.about.joinButton")}
-      </AnimatedButton>
+      <div className="mt-6 flex flex-wrap items-center justify-center gap-3 sm:mt-8">
+        <AnimatedButton onClick={scrollToAppListing}>
+          {t("public.communities.detail.about.joinButton")}
+        </AnimatedButton>
+        <ShareButton content={shareContent} kind="community" variant="pill" />
+      </div>
     </section>
   );
 }
