@@ -535,7 +535,7 @@ function AboutSection({ event }: { event: GrandPrixEvent }) {
       {/* No joining once the event is over (closed, cancelled or postponed):
           its status is shown instead of Join Event. Internal events register
           on the website form; external ones on their own link or in the app.
-          Sharing stays available in every state. */}
+          Share is hidden once registration is closed. */}
       <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
       {isEventClosed(event) ? (
         <EventStatusBadge
@@ -575,7 +575,8 @@ function AboutSection({ event }: { event: GrandPrixEvent }) {
           {t("public.events.detail.joinEvent")}
         </AnimatedButton>
       )}
-        <ShareEventButton event={event} variant="pill" />
+        {/* Nothing to share once registration is closed (closed event or closed registration only) */}
+        {!isRegistrationClosed(event) && <ShareEventButton event={event} variant="pill" />}
       </div>
     </section>
   );
