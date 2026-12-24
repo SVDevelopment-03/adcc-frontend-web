@@ -1597,7 +1597,10 @@
       "saveChanges": "Save Changes",
       "backToDetail": "Back to event detail",
       "eventControls": "Event Controls",
+      "closeEvent": "Close event",
+      "closeEventHint": "The event shows as Closed and takes no registrations.",
       "closeRegistration": "Close Registration",
+      "closeRegistrationHint": "The event stays Open, but riders can no longer register.",
       "reopenRegistration": "Re-open Registration",
       "markCompleted": "Mark as Completed",
       "disableEvent": "Disable Event",
@@ -1635,6 +1638,7 @@
         "loadMetaError": "Failed to load communities or tracks",
         "registrationClosed": "Registration closed",
         "registrationReopened": "Registration reopened",
+        "eventClosed": "Event closed",
         "markedCompleted": "Event marked as completed",
         "disabled": "Event disabled",
         "archived": "Event archived",
@@ -3013,6 +3017,11 @@
         "exploreTracks": "Explore Tracks",
         "slidesLabel": "Banner slides",
         "goToSlide": "Show slide {{n}}"
+      },
+      "eventPopup": {
+        "registerNow": "Register Now",
+        "viewDetails": "View Event Details",
+        "close": "Close"
       },
       "stats": {
         "members": "35,000+ Active Members",

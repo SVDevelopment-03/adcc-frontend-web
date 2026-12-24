@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { scrollToAppListing } from "../../utils/appStoreLink";
-import { getSpotsLeft, isEventCancelled, isEventClosed, isEventFull, isEventPostponed } from "../../utils/eventStatus";
+import { getSpotsLeft, isEventCancelled, isEventClosed, isEventFull, isEventPostponed, isRegistrationClosed } from "../../utils/eventStatus";
 import { EventStatusBadge } from "../ui/EventStatusBadge";
 import { FacilitiesStrip } from "../public/FacilitiesStrip";
 import { useTranslation } from "react-i18next";
@@ -542,6 +542,11 @@ function AboutSection({ event }: { event: GrandPrixEvent }) {
           event={event}
           style={{ padding: "10px 22px", fontSize: 16, gap: 8, textTransform: "uppercase", letterSpacing: 0.5 }}
         />
+      ) : isRegistrationClosed(event) ? (
+        // Admin closed registration only: the event stays Open, no Join button / link
+        <p className={`${JOIN_EVENT_BUTTON_CLASS} text-[18px] font-semibold uppercase text-black/60`}>
+          {t("public.events.detail.register.registrationClosed", "Registration closed")}
+        </p>
       ) : isEventFull(event) ? (
         <p className={`${JOIN_EVENT_BUTTON_CLASS} text-[18px] font-semibold uppercase text-black/60`}>
           {t("public.events.detail.register.eventFull", "Event full")}
@@ -608,10 +613,12 @@ function RegisterCard({
 }) {
   const { t } = useTranslation();
   const closed = isEventClosed(event);
-  const full = !closed && isEventFull(event);
+  // Admin closed registration only: the event itself still shows as open
+  const registrationClosed = !closed && isRegistrationClosed(event);
+  const full = !closed && !registrationClosed && isEventFull(event);
   // Places left count every registration (app + website), not just form sign-ups
   const spotsLeft = getSpotsLeft(event);
-  const spotsText = closed
+  const spotsText = closed || registrationClosed
     ? t("public.events.detail.register.registrationClosed", "Registration closed")
     : full
       ? t("public.events.detail.register.eventFull", "Event full")
@@ -638,9 +645,11 @@ function RegisterCard({
             : isEventPostponed(event)
               ? t("common.eventPostponed", "Event Postponed")
               : t("common.eventClosed", "Event Closed")
-          : full
-            ? t("public.events.detail.register.eventFull", "Event full")
-            : t("public.events.detail.register.registerNow")}
+          : registrationClosed
+            ? t("public.events.detail.register.registrationClosed", "Registration closed")
+            : full
+              ? t("public.events.detail.register.eventFull", "Event full")
+              : t("public.events.detail.register.registerNow")}
       </p>
 
       <h3 className="grand-prix-bebas absolute start-4 top-[44px] text-[28px] uppercase leading-tight lg:start-6 lg:top-[56px] lg:text-[36px]">

@@ -7,10 +7,10 @@ import { DEFAULT_COUNTRY_CODE } from "../../constants/countryCodes";
 import { NATIONALITY_COUNTRIES } from "../../constants/nationalities";
 import {
   isEventCancelled,
-  isEventClosed,
   isEventDatePast,
   isEventFull,
   isEventPostponed,
+  isRegistrationClosed,
 } from "../../utils/eventStatus";
 import {
   EVENT_LEAD_CITIES,
@@ -104,7 +104,8 @@ export default function InternalEventRegistration({
   const heroTitleWords = event.title.split(/\s+/).filter(Boolean);
   const heroBreadcrumb = [homeLabel, "/", event.title];
   const eventId = event._id || event.id || event.slug || "";
-  const closed = isEventClosed(event);
+  // Closed event, or the admin closed registration only (the form is not shown)
+  const closed = isRegistrationClosed(event);
   // Why registration is unavailable: cancelled, postponed, or over (completed / closed / past date)
   const closedReason = isEventCancelled(event)
     ? {

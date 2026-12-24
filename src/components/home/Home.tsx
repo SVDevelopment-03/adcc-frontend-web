@@ -17,6 +17,7 @@ import { getPublicFeedPosts, FeedPost } from "../../services/feedPostsApi";
 import { getPartners } from "../../services/partnersApi";
 import { useHomeBanner } from "./useHomeBanner";
 import { openHomeLink, useHomeSection } from "./useHomeSection";
+import { UpcomingEventPopup } from "./UpcomingEventPopup";
 
 // Visual style of each ticker position; the text comes from the "stats" home
 // section and the styles repeat when there are more than four items.
@@ -5579,6 +5580,8 @@ export function Home() {
       <PartnersSection />
       <AboutSection />
       <BookVenueSection />
+      {/* Next upcoming event, 5 seconds after the page loads */}
+      <UpcomingEventPopup />
       {/* <CTABanner />
       <Footer /> */}
     </div>

@@ -3,7 +3,7 @@ import { ArrowLeft, FileText, Calendar, Clock, MapPin, Users, Settings, Award, I
 import { toast } from 'sonner';
 import { UserRole } from '../../App';
 import { useNavigate, useParams } from 'react-router-dom';
-import { getEventByIdEn, updateEvent as updateEventApi, deleteEvent as deleteEventApi, disableEvent as disableEventApi, closeEventRegistration, reopenEventRegistration, completeEvent as completeEventApi, deleteEventGalleryImage, EventApiResponse } from '../../services/eventsApi';
+import { getEventByIdEn, updateEvent as updateEventApi, deleteEvent as deleteEventApi, disableEvent as disableEventApi, closeEvent as closeEventApi, closeEventRegistration, reopenEventRegistration, completeEvent as completeEventApi, deleteEventGalleryImage, EventApiResponse } from '../../services/eventsApi';
 import { EventTypeSelector } from './EventTypeSelector';
 import { TranslateToArabicButton } from './TranslateToArabicButton';
 import { useEventCategories, useEventAmenities, useEventOrganizers } from '../../hooks/useLookups';
@@ -523,23 +523,37 @@ export function EventEdit({ role }: EventEditProps) {
     }
   };
 
+  // Close event: status becomes Closed (as before). Shown as closed everywhere.
+  const handleCloseEvent = async () => {
+    if (!id) return;
+    try {
+      await closeEventApi(id);
+      setExistingEvent(prev => prev ? { ...prev, status: 'Closed' } : prev);
+      setFormData(prev => ({ ...prev, status: 'Closed' }));
+      toast.success(t('events.edit.toasts.eventClosed', 'Event closed'));
+    } catch {
+      toast.error(t('events.edit.toasts.updateError'));
+    }
+  };
+
+  // Close registration only: the event stays Open, but riders can't register
   const handleCloseRegistration = async () => {
     if (!id) return;
     try {
       await closeEventRegistration(id);
-      setExistingEvent(prev => prev ? { ...prev, status: 'Closed' } : prev);
-      setFormData(prev => ({ ...prev, status: 'Closed' }));
+      setExistingEvent(prev => prev ? { ...prev, registrationClosed: true } : prev);
       toast.success(t('events.edit.toasts.registrationClosed'));
     } catch {
       toast.error(t('events.edit.toasts.updateError'));
     }
   };
 
+  // Unticking either box: the event is Open and takes registrations again
   const handleReopenRegistration = async () => {
     if (!id) return;
     try {
       await reopenEventRegistration(id);
-      setExistingEvent(prev => prev ? { ...prev, status: 'Open' } : prev);
+      setExistingEvent(prev => prev ? { ...prev, status: 'Open', registrationClosed: false } : prev);
       setFormData(prev => ({ ...prev, status: 'Open' }));
       toast.success(t('events.edit.toasts.registrationReopened'));
     } catch (error: any) {
@@ -1615,24 +1629,42 @@ export function EventEdit({ role }: EventEditProps) {
               <h2 className="text-xl" style={{ color: '#333' }}>{t('events.edit.eventControls')}</h2>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                onClick={handleCloseRegistration}
-                disabled={existingEvent.status !== 'Open'}
-                className="cursor-pointer px-4 py-2 rounded-lg transition-all hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
-                style={{ backgroundColor: '#F59E0B', color: '#fff' }}
-              >
-                {t('events.edit.closeRegistration')}
-              </button>
+            {/* Close event: status Closed (shown as closed, no registration).
+                Close registration: event stays Open, registration is closed.
+                Untick to reopen. */}
+            <div className="mb-4 space-y-3 rounded-lg border border-gray-200 p-4">
+              <label className={`flex items-start gap-3 ${existingEvent.status === 'Open' || existingEvent.status === 'Full' || existingEvent.status === 'Closed' ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'}`}>
+                <input
+                  type="checkbox"
+                  className="mt-1 w-4 h-4"
+                  style={{ accentColor: '#C12D32' }}
+                  checked={existingEvent.status === 'Closed'}
+                  disabled={!['Open', 'Full', 'Closed'].includes(existingEvent.status)}
+                  onChange={(e) => (e.target.checked ? handleCloseEvent() : handleReopenRegistration())}
+                />
+                <span>
+                  <span className="block text-sm font-medium" style={{ color: '#333' }}>{t('events.edit.closeEvent', 'Close event')}</span>
+                  <span className="block text-xs" style={{ color: '#999' }}>{t('events.edit.closeEventHint', 'The event shows as Closed and takes no registrations.')}</span>
+                </span>
+              </label>
 
-              <button
-                onClick={handleReopenRegistration}
-                disabled={existingEvent.status === 'Open'}
-                className="cursor-pointer px-4 py-2 rounded-lg transition-all hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
-                style={{ backgroundColor: '#10B981', color: '#fff' }}
-              >
-                {t('events.edit.reopenRegistration')}
-              </button>
+              <label className={`flex items-start gap-3 ${existingEvent.status === 'Open' || existingEvent.status === 'Full' ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'}`}>
+                <input
+                  type="checkbox"
+                  className="mt-1 w-4 h-4"
+                  style={{ accentColor: '#C12D32' }}
+                  checked={existingEvent.status === 'Closed' || existingEvent.registrationClosed === true}
+                  disabled={existingEvent.status !== 'Open' && existingEvent.status !== 'Full'}
+                  onChange={(e) => (e.target.checked ? handleCloseRegistration() : handleReopenRegistration())}
+                />
+                <span>
+                  <span className="block text-sm font-medium" style={{ color: '#333' }}>{t('events.edit.closeRegistration')}</span>
+                  <span className="block text-xs" style={{ color: '#999' }}>{t('events.edit.closeRegistrationHint', 'The event stays Open, but riders can no longer register.')}</span>
+                </span>
+              </label>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
 
               <button
                 onClick={handleMarkCompleted}

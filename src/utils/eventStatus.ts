@@ -62,6 +62,13 @@ export const isEventClosed = (event: EventLike): boolean => {
   return isEventDatePast(event);
 };
 
+/**
+ * No registrations: the event is closed, or the admin closed registration only
+ * (the event then still shows as Open but has no Join / register form).
+ */
+export const isRegistrationClosed = (event: EventLike & { registrationClosed?: boolean | null }): boolean =>
+  isEventClosed(event) || event.registrationClosed === true;
+
 /** The status shown on event cards and offered in the events filter. */
 export type EventDisplayStatus = 'Open' | 'Full' | 'Postponed' | 'Cancelled' | 'Closed';
 

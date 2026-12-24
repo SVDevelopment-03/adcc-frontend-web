@@ -1041,7 +1041,10 @@
       "saveChanges": "حفظ التغييرات",
       "backToDetail": "العودة إلى تفاصيل الحدث",
       "eventControls": "أدوات التحكم بالفعالية",
+      "closeEvent": "إغلاق الفعالية",
+      "closeEventHint": "تظهر الفعالية كمغلقة ولا تقبل أي تسجيل.",
       "closeRegistration": "إغلاق التسجيل",
+      "closeRegistrationHint": "تبقى الفعالية مفتوحة، لكن لا يمكن للدراجين التسجيل.",
       "reopenRegistration": "إعادة فتح التسجيل",
       "markCompleted": "تحديد كمكتمل",
       "disableEvent": "تعطيل الفعالية",
@@ -1079,6 +1082,7 @@
         "loadMetaError": "فشل في تحميل المجتمعات أو المسارات",
         "registrationClosed": "تم إغلاق التسجيل",
         "registrationReopened": "تم إعادة فتح التسجيل",
+        "eventClosed": "تم إغلاق الفعالية",
         "markedCompleted": "تم تحديد الحدث كمكتمل",
         "disabled": "تم تعطيل الحدث",
         "archived": "تم أرشفة الحدث",
@@ -2468,6 +2472,11 @@
         "exploreTracks": "استكشف المسارات",
         "slidesLabel": "شرائح البانر",
         "goToSlide": "عرض الشريحة {{n}}"
+      },
+      "eventPopup": {
+        "registerNow": "سجّل الآن",
+        "viewDetails": "عرض تفاصيل الفعالية",
+        "close": "إغلاق"
       },
       "stats": {
         "members": "أكثر من 35 ألف عضو نشط",

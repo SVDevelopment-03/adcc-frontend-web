@@ -53,6 +53,8 @@ export interface EventApiResponse {
   amenities?: string[];
   schedule?: { time: string; title: string; titleAr?: string; description?: string; descriptionAr?: string; order?: number }[];
   registrationOpen?: boolean;
+  /** Admin "Close registration": event stays Open but takes no registrations. */
+  registrationClosed?: boolean;
   category?: string;
   categories?: 'race' | 'community Ride' | 'Training & Clinics' | 'Awareness Rides' | 'Family & Kids' | 'Corporate Events' | 'National Events';
   rewards: {
@@ -438,6 +440,20 @@ export const updateEvent = async (
 };
 
 // Close event registration
+/** Close the event itself: status becomes Closed. */
+export const closeEvent = async (id: string): Promise<EventApiResponse> => {
+  invalidateCache('events');
+  try {
+    const response = await api.patch<any>(`/v1/events/${id}/close-event`);
+    if ((response.data as any).data) return (response.data as any).data;
+    return response.data;
+  } catch (error) {
+    console.error('Error closing event:', error);
+    throw error;
+  }
+};
+
+/** Close registration only: the event stays Open. */
 export const closeEventRegistration = async (id: string): Promise<EventApiResponse> => {
   invalidateCache('events');
   try {
