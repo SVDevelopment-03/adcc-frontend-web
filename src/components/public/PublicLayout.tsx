@@ -10,7 +10,6 @@ import {
   MapPin,
   Menu,
   Phone,
-  Twitter,
   Youtube,
   type LucideIcon,
 } from "lucide-react";
@@ -91,16 +90,27 @@ function SiteLink({
   );
 }
 
+type SocialIcon = LucideIcon | React.ComponentType<{ className?: string; strokeWidth?: number }>;
+
+// Lucide has no X logo (only the old Twitter bird), so draw the X mark here.
+function XIcon({ className }: { className?: string; strokeWidth?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+      <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+    </svg>
+  );
+}
+
 // Social icons are picked from the link's domain, so admins only enter URLs.
-const socialIcons: Array<{ match: RegExp; Icon: LucideIcon }> = [
-  { match: /(^|\.)(twitter|x)\.com$/i, Icon: Twitter },
+const socialIcons: Array<{ match: RegExp; Icon: SocialIcon }> = [
+  { match: /(^|\.)(twitter|x)\.com$/i, Icon: XIcon },
   { match: /(^|\.)(facebook|fb)\.com$/i, Icon: Facebook },
   { match: /(^|\.)instagram\.com$/i, Icon: Instagram },
   { match: /(^|\.)(youtube\.com|youtu\.be)$/i, Icon: Youtube },
   { match: /(^|\.)linkedin\.com$/i, Icon: Linkedin },
 ];
 
-function getSocialIcon(link: string): LucideIcon {
+function getSocialIcon(link: string): SocialIcon {
   try {
     const host = new URL(link).hostname;
     return socialIcons.find(({ match }) => match.test(host))?.Icon ?? Globe;
