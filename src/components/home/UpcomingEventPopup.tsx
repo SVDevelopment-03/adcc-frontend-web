@@ -19,11 +19,23 @@ const DISMISSED_KEY = "adcc-home-event-popup-dismissed";
 
 const eventTime = (event: EventApiResponse) => new Date(event.eventDate).getTime();
 
+/**
+ * Event titles the popup never features, matched on the English `title`
+ * (case- and space-insensitive). "She Rides" repeats weekly, so it is always
+ * the soonest upcoming event and would otherwise fill the popup every week;
+ * skipping it lets the next real event (e.g. a series race) show instead.
+ * Remove an entry here to let that event appear in the popup again.
+ */
+const POPUP_SKIP_TITLES = ["she rides"];
+const normalizeTitle = (title: string) => title.toLowerCase().replace(/[^a-z0-9]/g, "");
+const SKIP = new Set(POPUP_SKIP_TITLES.map(normalizeTitle));
+
 /** The soonest upcoming event (today or later, Open/Full), or null when there is none. */
 async function fetchNextEvent(): Promise<EventApiResponse | null> {
   const { events } = await getEventsPage({ status: "Upcoming", page: 1, limit: 20 });
   const upcoming = (events || [])
     .filter((event) => !Number.isNaN(eventTime(event)) && !isEventCancelledOrPostponed(event))
+    .filter((event) => !SKIP.has(normalizeTitle(event.title || "")))
     .sort((a, b) => eventTime(a) - eventTime(b));
   return upcoming[0] ?? null;
 }
